@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Models\CashRegister;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\Product;
+use App\Models\User;
 use App\Payments\Contracts\PaymentGatewayInterface;
 use App\Payments\Gateways\MidtransPaymentGateway;
 use App\Payments\Gateways\MockPaymentGateway;
@@ -20,6 +22,7 @@ class OrderService
 {
     public function __construct(
         protected InventoryService $inventoryService,
+        protected CashRegisterService $cashRegisterService,
         protected MidtransPaymentGateway $midtransGateway,
         protected MockPaymentGateway $mockGateway
     ) {}
@@ -36,7 +39,8 @@ class OrderService
         ?int $cashierId = null,
         int $discountAmount = 0,
         int $taxAmount = 0,
-        ?string $notes = null
+        ?string $notes = null,
+        ?int $cashRegisterId = null
     ): Order {
         return DB::transaction(function () use (
             $cartItems,
@@ -45,7 +49,8 @@ class OrderService
             $cashierId,
             $discountAmount,
             $taxAmount,
-            $notes
+            $notes,
+            $cashRegisterId
         ) {
             $orderNumber = $this->generateOrderNumber();
 
@@ -75,6 +80,7 @@ class OrderService
             $order = Order::create([
                 'order_number' => $orderNumber,
                 'cashier_id' => $cashierId,
+                'cash_register_id' => $cashRegisterId,
                 'customer_name' => $customerName ?: 'Walk-in Customer',
                 'subtotal' => $subtotal,
                 'discount_amount' => $discountAmount,
@@ -111,6 +117,14 @@ class OrderService
             if ($paymentResult->status === PaymentStatus::SETTLEMENT) {
                 $order->update(['status' => OrderStatus::PAID]);
                 $this->inventoryService->deductStockForOrder($order);
+
+                if ($cashRegisterId) {
+                    $register = CashRegister::find($cashRegisterId);
+                    if ($register) {
+                        $actor = $cashierId ? User::find($cashierId) : null;
+                        $this->cashRegisterService->recordCashSale($register, $order, $actor);
+                    }
+                }
 
                 PaymentEvent::create([
                     'payment_id' => $payment->id,
