@@ -133,13 +133,29 @@
                     </div>
                 </a>
 
-                <!-- Shift Status Indicator -->
-                <div class="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 bg-[#140C24] border border-[#38225C] text-[10px] font-mono tracking-wider">
-                    <span class="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
-                    <span class="text-[#DDD6FE] font-bold">SHIFT #01</span>
+                <!-- Interactive Shift Status Indicator -->
+                @php
+                    $hudActiveShift = \App\Models\CashRegister::where('terminal_id', 'TERMINAL-01')
+                        ->where('status', \App\Enums\CashRegisterStatus::OPEN)
+                        ->latest('opened_at')
+                        ->first();
+                @endphp
+                <button
+                    type="button"
+                    x-data="{
+                        isOpen: {{ $hudActiveShift ? 'true' : 'false' }},
+                        shiftCode: @js($hudActiveShift?->shift_code ?? 'NO SHIFT')
+                    }"
+                    @shift-state-updated.window="isOpen = $event.detail.isOpen; shiftCode = $event.detail.shiftCode;"
+                    onclick="Livewire.dispatch('open-shift-drawer')"
+                    class="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 bg-[#140C24] hover:bg-[#1E1236] border border-[#38225C] hover:border-[#7C3AED] text-[10px] font-mono tracking-wider transition-colors cursor-pointer"
+                    title="Klik untuk kelola Shift & Laci Kas"
+                >
+                    <span class="w-2 h-2 rounded-full" :class="isOpen ? 'bg-[#10B981] animate-pulse' : 'bg-[#F59E0B]'"></span>
+                    <span class="text-[#DDD6FE] font-bold" x-text="shiftCode"></span>
                     <span class="text-[#8C849B]">·</span>
-                    <span class="text-[#10B981] font-bold">ACTIVE</span>
-                </div>
+                    <span class="font-bold" :class="isOpen ? 'text-[#10B981]' : 'text-[#F59E0B]'" x-text="isOpen ? 'OPEN' : 'CLOSED'"></span>
+                </button>
 
                 <!-- Environment Badge -->
                 <div class="hidden md:inline-flex badge-lilac !text-[9px] !py-0.5 !px-2">

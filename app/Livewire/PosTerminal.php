@@ -2,10 +2,13 @@
 
 namespace App\Livewire;
 
+use App\Enums\CashMovementType;
 use App\Enums\PaymentMethod;
+use App\Models\CashRegister;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\CashRegisterService;
 use App\Services\OrderService;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
@@ -19,7 +22,19 @@ use Livewire\Component;
 class PosTerminal extends Component
 {
     public string $terminalId = 'TERMINAL-01';
-    public string $shiftNumber = 'SHIFT-01';
+    public string $shiftNumber = 'CLOSED';
+
+    // Phase 5 Shift & Cash Drawer State
+    public ?int $activeShiftId = null;
+    public ?string $activeShiftCode = null;
+    public bool $showOpenShiftModal = false;
+    public bool $showShiftDrawerModal = false;
+    public int $openingCashInput = 300000;
+    public string $openingNotesInput = '';
+    public string $cashMovementType = 'cash_in'; // 'cash_in' | 'cash_out'
+    public int $cashMovementAmount = 0;
+    public string $cashMovementNote = '';
+    public ?string $shiftModalError = null;
 
     // Phase 3.2 Filtering & Search State
     public string $search = '';
@@ -58,6 +73,31 @@ class PosTerminal extends Component
     public bool $showDiscountOptions = false;
     public bool $showCustomerModal = false;
     public ?string $feedbackMessage = null;
+
+    public function mount(CashRegisterService $cashRegisterService): void
+    {
+        $this->syncActiveShift($cashRegisterService);
+
+        if (!$this->activeShiftId) {
+            $this->showOpenShiftModal = true;
+        }
+    }
+
+    protected function syncActiveShift(CashRegisterService $cashRegisterService): ?CashRegister
+    {
+        $shift = $cashRegisterService->getActiveShift($this->terminalId);
+        $this->activeShiftId = $shift?->id;
+        $this->activeShiftCode = $shift?->shift_code;
+        $this->shiftNumber = $shift?->shift_code ?? 'CLOSED';
+
+        $this->dispatch(
+            'shift-state-updated',
+            isOpen: (bool) $shift,
+            shiftCode: $shift?->shift_code ?? 'NO SHIFT'
+        );
+
+        return $shift;
+    }
 
     public function selectCategory(?int $categoryId = null): void
     {
@@ -203,11 +243,122 @@ class PosTerminal extends Component
     // PHASE 3.4 & 3.5 CHECKOUT & PAYMENT INTEGRATIONS
     // ══════════════════════════════════════════════════════════
 
+    #[On('open-shift-drawer')]
+    public function openShiftModalOrDrawer(CashRegisterService $cashRegisterService): void
+    {
+        $shift = $this->syncActiveShift($cashRegisterService);
+        $this->shiftModalError = null;
+
+        if ($shift) {
+            $this->showShiftDrawerModal = true;
+            $this->showOpenShiftModal = false;
+        } else {
+            $this->showOpenShiftModal = true;
+            $this->showShiftDrawerModal = false;
+        }
+    }
+
+    public function setOpeningCash(int $amount): void
+    {
+        $this->openingCashInput = max(0, $amount);
+    }
+
+    public function openShift(CashRegisterService $cashRegisterService): void
+    {
+        $this->shiftModalError = null;
+
+        try {
+            $shift = $cashRegisterService->openShift(
+                terminalId: $this->terminalId,
+                openingCash: max(0, $this->openingCashInput),
+                cashier: auth()->user(),
+                notes: trim($this->openingNotesInput) ?: null
+            );
+
+            $this->syncActiveShift($cashRegisterService);
+            $this->showOpenShiftModal = false;
+            $this->openingNotesInput = '';
+            $this->feedbackMessage = "Shift {$shift->shift_code} berhasil dibuka (Modal: Rp " . number_format($shift->opening_cash, 0, ',', '.') . ').';
+        } catch (\Throwable $e) {
+            $this->shiftModalError = $e->getMessage();
+        }
+    }
+
+    public function setCashMovementAmount(int $amount): void
+    {
+        $this->cashMovementAmount = max(0, $amount);
+    }
+
+    public function recordCashMovement(CashRegisterService $cashRegisterService): void
+    {
+        $this->shiftModalError = null;
+        $shift = $this->syncActiveShift($cashRegisterService);
+
+        if (!$shift) {
+            $this->shiftModalError = 'Tidak ada shift aktif. Buka shift terlebih dahulu.';
+            return;
+        }
+
+        try {
+            $type = $this->cashMovementType === 'cash_out'
+                ? CashMovementType::CASH_OUT
+                : CashMovementType::CASH_IN;
+
+            $cashRegisterService->recordMovement(
+                register: $shift,
+                type: $type,
+                amount: $this->cashMovementAmount,
+                note: $this->cashMovementNote,
+                actor: auth()->user()
+            );
+
+            $this->cashMovementAmount = 0;
+            $this->cashMovementNote = '';
+            unset($this->activeShiftSummary, $this->activeShiftMovements);
+        } catch (\Throwable $e) {
+            $this->shiftModalError = $e->getMessage();
+        }
+    }
+
+    #[Computed]
+    public function activeShiftSummary(): ?array
+    {
+        if (!$this->activeShiftId) {
+            return null;
+        }
+
+        $shift = CashRegister::find($this->activeShiftId);
+        if (!$shift) {
+            return null;
+        }
+
+        return app(CashRegisterService::class)->getShiftSummary($shift);
+    }
+
+    #[Computed]
+    public function activeShiftMovements()
+    {
+        if (!$this->activeShiftId) {
+            return collect();
+        }
+
+        return \App\Models\CashMovement::where('cash_register_id', $this->activeShiftId)
+            ->latest('id')
+            ->limit(15)
+            ->get();
+    }
+
     #[On('trigger-checkout')]
-    public function openCheckoutModal(): void
+    public function openCheckoutModal(CashRegisterService $cashRegisterService): void
     {
         if (empty($this->cart)) {
             $this->feedbackMessage = 'Keranjang kosong. Pilih item menu terlebih dahulu!';
+            return;
+        }
+
+        if (!$this->syncActiveShift($cashRegisterService)) {
+            $this->feedbackMessage = 'Buka shift kasir terlebih dahulu sebelum melakukan checkout.';
+            $this->showOpenShiftModal = true;
             return;
         }
 
@@ -222,6 +373,9 @@ class PosTerminal extends Component
         $this->showCheckoutModal = false;
         $this->showReceiptModal = false;
         $this->showSnapSimulatorModal = false;
+        $this->showOpenShiftModal = false;
+        $this->showShiftDrawerModal = false;
+        $this->shiftModalError = null;
     }
 
     public function setCashTendered(int $amount): void
@@ -237,10 +391,18 @@ class PosTerminal extends Component
     /**
      * Atomic Cash Settlement using OrderService + InventoryService.
      */
-    public function processCashPayment(OrderService $orderService): void
+    public function processCashPayment(OrderService $orderService, CashRegisterService $cashRegisterService): void
     {
         if (empty($this->cart)) {
             $this->feedbackMessage = 'Keranjang belanja kosong!';
+            return;
+        }
+
+        $activeShift = $this->syncActiveShift($cashRegisterService);
+        if (!$activeShift) {
+            $this->showCheckoutModal = false;
+            $this->showOpenShiftModal = true;
+            $this->feedbackMessage = 'Shift belum dibuka. Buka shift kasir terlebih dahulu!';
             return;
         }
 
@@ -265,7 +427,8 @@ class PosTerminal extends Component
                 cashierId: auth()->id(),
                 discountAmount: $this->discountAmount,
                 taxAmount: $this->taxAmount,
-                notes: $this->orderNotes
+                notes: $this->orderNotes,
+                cashRegisterId: $activeShift->id
             );
 
             // Store snapshot for Receipt Modal Dossier
@@ -301,10 +464,18 @@ class PosTerminal extends Component
     /**
      * Phase 3.5: Midtrans Snap Payment Initiation
      */
-    public function processMidtransPayment(OrderService $orderService): void
+    public function processMidtransPayment(OrderService $orderService, CashRegisterService $cashRegisterService): void
     {
         if (empty($this->cart)) {
             $this->feedbackMessage = 'Keranjang belanja kosong!';
+            return;
+        }
+
+        $activeShift = $this->syncActiveShift($cashRegisterService);
+        if (!$activeShift) {
+            $this->showCheckoutModal = false;
+            $this->showOpenShiftModal = true;
+            $this->feedbackMessage = 'Shift belum dibuka. Buka shift kasir terlebih dahulu!';
             return;
         }
 
@@ -324,7 +495,8 @@ class PosTerminal extends Component
                 cashierId: auth()->id(),
                 discountAmount: $this->discountAmount,
                 taxAmount: $this->taxAmount,
-                notes: $this->orderNotes
+                notes: $this->orderNotes,
+                cashRegisterId: $activeShift->id
             );
 
             $this->pendingOrderNumber = $order->order_number;

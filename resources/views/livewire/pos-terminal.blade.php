@@ -84,6 +84,23 @@
             @endforeach
         </div>
 
+        <!-- Shift Closed Alert Banner -->
+        @if (!$activeShiftId)
+            <div class="mx-4 mt-3 p-2.5 bg-[#FEF3C7] border-2 border-[#0A090D] shadow-[3px_3px_0_#0A090D] flex items-center justify-between gap-3 text-xs font-mono text-[#0A090D]">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] animate-pulse flex-shrink-0"></span>
+                    <span><strong>SHIFT BELUM DIBUKA:</strong> Buka shift kasir untuk memulai pencatatan laci & transaksi.</span>
+                </div>
+                <button
+                    type="button"
+                    wire:click="openShiftModalOrDrawer"
+                    class="px-2.5 py-1 bg-[#7C3AED] hover:bg-[#5B1AA0] text-white font-bold text-[10px] border border-[#0A090D] shadow-[2px_2px_0_#0A090D] flex-shrink-0"
+                >
+                    [+ BUKA SHIFT]
+                </button>
+            </div>
+        @endif
+
         <!-- Stock / Validation Feedback Banner -->
         @if ($feedbackMessage)
             <div class="mx-4 mt-3 p-2.5 bg-[#FFF2F2] border-2 border-[#0A090D] shadow-[3px_3px_0_#0A090D] flex items-center justify-between text-xs font-mono text-[#0A090D]">
@@ -262,9 +279,16 @@
                 <span class="text-[#38225C]">|</span>
                 <span class="text-[#DDD6FE]">CATEGORY: <strong class="text-white">{{ $activeCategoryName }}</strong></span>
             </div>
-            <div class="text-[#DDD6FE] flex items-center gap-2">
+            <div class="text-[#DDD6FE] flex items-center gap-2.5">
+                <button
+                    type="button"
+                    wire:click="openShiftModalOrDrawer"
+                    class="px-2 py-0.5 bg-[#140C24] hover:bg-[#7C3AED] border border-[#38225C] text-[#DDD6FE] hover:text-white font-bold transition-colors"
+                >
+                    [LACI / SHIFT: {{ $activeShiftCode ?? 'CLOSED' }}]
+                </button>
                 <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                <span>GATEWAY: <strong class="text-[#C06BF0]">MIDTRANS SANDBOX</strong></span>
+                <span class="hidden sm:inline">GATEWAY: <strong class="text-[#C06BF0]">MIDTRANS SANDBOX</strong></span>
             </div>
         </div>
     </section>
@@ -1230,6 +1254,278 @@
                         class="btn-solid !py-2 !px-4 text-xs font-mono font-bold"
                     >
                         TUTUP SIMULATOR
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- ══════════════════════════════════════════════════════════
+         PHASE 5.3: OPEN SHIFT MODAL
+         ══════════════════════════════════════════════════════════ -->
+    @if ($showOpenShiftModal)
+        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col">
+                <div class="title-bar !py-2.5 !px-4 flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></span>
+                        <span>CASHIER SHIFT // OPEN REGISTER</span>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="$set('showOpenShiftModal', false)"
+                        class="text-white hover:text-[#C06BF0] text-sm font-bold font-mono focus:outline-none"
+                    >
+                        [ESC ✕]
+                    </button>
+                </div>
+
+                <div class="p-5 font-mono text-xs text-[#0A090D] space-y-4">
+                    <div class="p-3 bg-[#F4F1FA] border-1.5 border-[#0A090D] flex items-center justify-between">
+                        <div>
+                            <div class="text-[10px] text-[#8C849B] font-bold">TERMINAL</div>
+                            <div class="font-display text-base text-[#0A090D]">{{ $terminalId }}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] text-[#8C849B] font-bold">OPERATOR</div>
+                            <div class="font-bold text-[#7C3AED]">{{ auth()->user()->name ?? 'Zerotsu Cashier' }}</div>
+                        </div>
+                    </div>
+
+                    @if ($shiftModalError)
+                        <div class="p-2.5 bg-[#FFF2F2] border-2 border-[#0A090D] text-red-700 text-[11px] font-bold">
+                            ALERT: {{ $shiftModalError }}
+                        </div>
+                    @endif
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-[#0A090D] mb-1">
+                            MODAL AWAL LACI (OPENING CASH):
+                        </label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center font-bold text-sm text-[#8C849B]">
+                                Rp
+                            </span>
+                            <input
+                                type="number"
+                                wire:model.live="openingCashInput"
+                                min="0"
+                                step="10000"
+                                class="input-brutal w-full !pl-10 !py-2.5 font-mono text-xl font-bold text-[#0A090D] border-2"
+                            >
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[10px] text-[#8C849B] font-bold uppercase mb-1.5">
+                            PRESET MODAL CEPAT:
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach ([0 => 'Rp 0', 200000 => 'Rp 200K', 300000 => 'Rp 300K', 500000 => 'Rp 500K', 1000000 => 'Rp 1 Juta'] as $preset => $label)
+                                <button
+                                    type="button"
+                                    wire:click="setOpeningCash({{ $preset }})"
+                                    class="px-2.5 py-1 text-xs font-bold border border-[#0A090D] shadow-[2px_2px_0_#0A090D] {{ $openingCashInput === $preset ? 'bg-[#7C3AED] text-white' : 'bg-white hover:bg-[#F4F1FA] text-[#0A090D]' }}"
+                                >
+                                    {{ $label }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-[#8C849B] mb-1">
+                            CATATAN PEMBUKAAN (OPSIONAL):
+                        </label>
+                        <input
+                            type="text"
+                            wire:model="openingNotesInput"
+                            placeholder="e.g. Shift pagi, pecahan receh lengkap"
+                            class="input-brutal w-full !py-2 text-xs"
+                        >
+                    </div>
+                </div>
+
+                <div class="p-3.5 bg-[#F4F1FA] border-t-2 border-[#0A090D] flex items-center justify-between gap-2">
+                    <button
+                        type="button"
+                        wire:click="$set('showOpenShiftModal', false)"
+                        class="btn-outline !py-2 !px-3.5 text-xs font-mono font-bold"
+                    >
+                        NANTI
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="openShift"
+                        class="btn-solid !py-2.5 !px-4 text-xs font-mono font-bold !bg-[#7C3AED] hover:!bg-[#5B1AA0] text-white shadow-[3px_3px_0_#0A090D]"
+                    >
+                        BUKA SHIFT &amp; MULAI KASIR
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- ══════════════════════════════════════════════════════════
+         PHASE 5.3: CASH DRAWER & CASH IN/OUT MODAL
+         ══════════════════════════════════════════════════════════ -->
+    @if ($showShiftDrawerModal && $this->activeShiftSummary)
+        @php($summary = $this->activeShiftSummary)
+        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4">
+            <div class="w-full max-w-2xl bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col max-h-[92vh]">
+                <div class="title-bar !py-2.5 !px-4 flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+                        <span>CASH DRAWER // {{ $summary['shift_code'] }}</span>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="$set('showShiftDrawerModal', false)"
+                        class="text-white hover:text-[#C06BF0] text-sm font-bold font-mono focus:outline-none"
+                    >
+                        [ESC ✕]
+                    </button>
+                </div>
+
+                <div class="p-4 sm:p-5 overflow-y-auto space-y-4 font-mono text-xs text-[#0A090D]">
+                    <!-- Live Shift Telemetry Grid -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <div class="p-2.5 bg-[#F4F1FA] border border-[#0A090D]">
+                            <div class="text-[9px] text-[#8C849B] font-bold">MODAL AWAL</div>
+                            <div class="font-display text-base text-[#0A090D]">Rp {{ number_format($summary['opening_cash'], 0, ',', '.') }}</div>
+                        </div>
+                        <div class="p-2.5 bg-[#F4F1FA] border border-[#0A090D]">
+                            <div class="text-[9px] text-[#8C849B] font-bold">PENJUALAN TUNAI ({{ $summary['cash_sales_count'] }})</div>
+                            <div class="font-display text-base text-[#10B981]">+ Rp {{ number_format($summary['cash_sales_total'], 0, ',', '.') }}</div>
+                        </div>
+                        <div class="p-2.5 bg-[#F4F1FA] border border-[#0A090D]">
+                            <div class="text-[9px] text-[#8C849B] font-bold">MIDTRANS ({{ $summary['midtrans_sales_count'] }})</div>
+                            <div class="font-display text-base text-[#7C3AED]">Rp {{ number_format($summary['midtrans_sales_total'], 0, ',', '.') }}</div>
+                        </div>
+                        <div class="p-2.5 bg-white border border-[#0A090D]">
+                            <div class="text-[9px] text-[#8C849B] font-bold">KAS MASUK (IN)</div>
+                            <div class="font-bold text-sm text-[#10B981]">+ Rp {{ number_format($summary['cash_in_total'], 0, ',', '.') }}</div>
+                        </div>
+                        <div class="p-2.5 bg-white border border-[#0A090D]">
+                            <div class="text-[9px] text-[#8C849B] font-bold">KAS KELUAR (OUT)</div>
+                            <div class="font-bold text-sm text-red-600">- Rp {{ number_format($summary['cash_out_total'], 0, ',', '.') }}</div>
+                        </div>
+                        <div class="p-2.5 bg-[#0A0812] text-white border-2 border-[#0A090D] shadow-[3px_3px_0_#7C3AED]">
+                            <div class="text-[9px] text-[#C06BF0] font-bold">EXPECTED CASH LACI</div>
+                            <div class="font-display text-lg text-white">Rp {{ number_format($summary['expected_cash'], 0, ',', '.') }}</div>
+                        </div>
+                    </div>
+
+                    <!-- Cash In / Cash Out Form -->
+                    <div class="p-3.5 bg-[#F4F1FA] border-2 border-[#0A090D] shadow-[3px_3px_0_#0A090D] space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs uppercase">CATAT KAS MASUK / KELUAR (PETTY CASH)</span>
+                            <div class="flex gap-1.5">
+                                <button
+                                    type="button"
+                                    wire:click="$set('cashMovementType', 'cash_in')"
+                                    class="px-2.5 py-1 text-[10px] font-bold border border-[#0A090D] {{ $cashMovementType === 'cash_in' ? 'bg-[#10B981] text-[#0A090D] shadow-[2px_2px_0_#0A090D]' : 'bg-white text-[#0A090D]' }}"
+                                >
+                                    + KAS MASUK
+                                </button>
+                                <button
+                                    type="button"
+                                    wire:click="$set('cashMovementType', 'cash_out')"
+                                    class="px-2.5 py-1 text-[10px] font-bold border border-[#0A090D] {{ $cashMovementType === 'cash_out' ? 'bg-[#FF5C5C] text-[#0A090D] shadow-[2px_2px_0_#0A090D]' : 'bg-white text-[#0A090D]' }}"
+                                >
+                                    - KAS KELUAR
+                                </button>
+                            </div>
+                        </div>
+
+                        @if ($shiftModalError)
+                            <div class="p-2 bg-[#FFF2F2] border border-[#0A090D] text-red-700 text-[11px] font-bold">
+                                ALERT: {{ $shiftModalError }}
+                            </div>
+                        @endif
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] text-[#8C849B] font-bold mb-1">NOMINAL (IDR):</label>
+                                <input
+                                    type="number"
+                                    wire:model="cashMovementAmount"
+                                    min="1000"
+                                    step="1000"
+                                    placeholder="e.g. 25000"
+                                    class="input-brutal w-full !py-2 text-xs font-bold"
+                                >
+                                <div class="flex flex-wrap gap-1 mt-1.5">
+                                    @foreach ([10000 => '10K', 20000 => '20K', 50000 => '50K', 100000 => '100K'] as $amt => $lbl)
+                                        <button
+                                            type="button"
+                                            wire:click="setCashMovementAmount({{ $amt }})"
+                                            class="px-2 py-0.5 bg-white hover:bg-[#DDD6FE] border border-[#0A090D] text-[10px] font-bold"
+                                        >
+                                            {{ $lbl }}
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-[#8C849B] font-bold mb-1">KETERANGAN / ALASAN:</label>
+                                <input
+                                    type="text"
+                                    wire:model="cashMovementNote"
+                                    placeholder="{{ $cashMovementType === 'cash_out' ? 'e.g. Beli es batu / galon' : 'e.g. Tambah uang kembalian' }}"
+                                    class="input-brutal w-full !py-2 text-xs"
+                                >
+                                <button
+                                    type="button"
+                                    wire:click="recordCashMovement"
+                                    class="mt-1.5 w-full btn-solid !py-2 text-[11px] !bg-[#7C3AED] hover:!bg-[#5B1AA0] text-white shadow-[2px_2px_0_#0A090D]"
+                                >
+                                    CATAT {{ $cashMovementType === 'cash_out' ? 'KAS KELUAR' : 'KAS MASUK' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Movements Ledger -->
+                    <div>
+                        <div class="text-[10px] text-[#8C849B] font-bold uppercase mb-1.5">
+                            RIWAYAT MUTASI LACI TERBARU:
+                        </div>
+                        <div class="border border-[#0A090D] divide-y divide-[#0A090D]/15 max-h-44 overflow-y-auto bg-white">
+                            @forelse ($this->activeShiftMovements as $mv)
+                                <div class="p-2 flex items-center justify-between gap-2 text-[11px]">
+                                    <div class="min-w-0">
+                                        <span class="px-1.5 py-0.5 text-[9px] font-bold border border-[#0A090D] mr-1.5 {{ $mv->amount >= 0 ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FEE2E2] text-[#991B1B]' }}">
+                                            {{ strtoupper($mv->type->value) }}
+                                        </span>
+                                        <span class="font-bold text-[#0A090D] truncate">{{ $mv->note }}</span>
+                                        <div class="text-[9px] text-[#8C849B] mt-0.5">
+                                            {{ $mv->created_at->format('H:i') }} · Saldo akhir: Rp {{ number_format($mv->balance_after, 0, ',', '.') }}
+                                        </div>
+                                    </div>
+                                    <div class="font-bold flex-shrink-0 {{ $mv->amount >= 0 ? 'text-[#10B981]' : 'text-red-600' }}">
+                                        {{ $mv->amount >= 0 ? '+' : '-' }} Rp {{ number_format(abs($mv->amount), 0, ',', '.') }}
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="p-3 text-center text-[#8C849B] text-[11px]">
+                                    Belum ada mutasi kas pada shift ini.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-[#F4F1FA] border-t-2 border-[#0A090D] flex items-center justify-between gap-2 flex-shrink-0">
+                    <span class="text-[10px] text-[#8C849B] font-mono">
+                        Dibuka: {{ $summary['opened_at']?->format('d M Y H:i') }} WIB
+                    </span>
+                    <button
+                        type="button"
+                        wire:click="$set('showShiftDrawerModal', false)"
+                        class="btn-outline !py-2 !px-4 text-xs font-mono font-bold"
+                    >
+                        [ESC] TUTUP
                     </button>
                 </div>
             </div>
