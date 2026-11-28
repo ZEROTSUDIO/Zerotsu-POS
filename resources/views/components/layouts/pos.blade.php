@@ -12,42 +12,16 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 
-    <!-- Tailwind CSS (Official Zerotsudios UI Preset) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        paper: '#FFFFFF',
-                        dim: '#F4F1FA',
-                        ink: '#0A090D',
-                        obsidian: '#0A0812',
-                        purple: {
-                            DEFAULT: '#7C3AED',
-                            deep: '#5B1AA0',
-                            mid: '#9333EA',
-                            light: '#C06BF0',
-                            soft: '#DDD6FE',
-                            ink: '#1B0E33'
-                        }
-                    },
-                    fontFamily: {
-                        display: ['Anton', 'sans-serif'],
-                        mono: ['Space Mono', 'monospace'],
-                        body: ['Archivo', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
+    <!-- Tailwind CSS (Precompiled static bundle) -->
+    <link rel="stylesheet" href="{{ asset('css/pos-tailwind.css') }}">
 
     <!-- Zerotsudios UI Core Stylesheet -->
     <link rel="stylesheet" href="{{ asset('css/zerotsudios.css') }}">
 
-    <!-- Midtrans Snap JS SDK (Loaded conditionally when client key is set) -->
+    <!-- Midtrans Snap JS SDK (Deferred so it never blocks initial render) -->
     @if (!empty(config('midtrans.client_key')))
         <script 
+            defer
             type="text/javascript"
             src="{{ config('midtrans.snap_js_url') }}"
             data-client-key="{{ config('midtrans.client_key') }}">

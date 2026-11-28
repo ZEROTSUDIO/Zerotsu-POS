@@ -214,7 +214,7 @@
 
                                     <!-- Quick "+ Add" Overlay Hint on Hover -->
                                     @if (!$isOutOfStock)
-                                        <div class="absolute inset-0 bg-[#0A090D] bg-opacity-80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <div class="absolute inset-0 bg-[#0A090D]/80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                                             <span class="badge-lilac !text-[10px] !py-1 !px-2.5">
                                                 + ADD TO ORDER
                                             </span>
@@ -596,7 +596,7 @@
          PHASE 3.4: NEOBRUTALIST CHECKOUT DOSSIER MODAL
          ══════════════════════════════════════════════════════════ -->
     @if ($showCheckoutModal)
-        <div class="fixed inset-0 z-50 bg-[#0A090D]/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="fixed inset-0 z-50 bg-[#0A090D]/80 flex items-center justify-center p-4">
             <div 
                 class="w-full max-w-xl bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in duration-150"
             >
@@ -901,7 +901,7 @@
          PHASE 3.4 / 3.6: TRANSACTION RECEIPT DOSSIER MODAL
          ══════════════════════════════════════════════════════════ -->
     @if ($showReceiptModal && !empty($lastReceiptData))
-        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4">
             <div 
                 class="w-full max-w-sm bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
             >
@@ -1050,7 +1050,7 @@
     @if ($showSnapWaitingModal)
         <div 
             wire:poll.2000ms="checkPendingPaymentStatus"
-            class="fixed inset-0 z-50 bg-[#0A090D]/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+            class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4 animate-in fade-in duration-150"
         >
             <div class="w-full max-w-md bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col">
                 <!-- Title Bar Strip -->
@@ -1137,7 +1137,7 @@
          PHASE 3.5: MIDTRANS SNAP SANDBOX SIMULATOR MODAL
          ══════════════════════════════════════════════════════════ -->
     @if ($showSnapSimulatorModal)
-        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4 animate-in fade-in duration-150">
             <div class="w-full max-w-lg bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col">
                 <!-- Dark Title Bar Strip -->
                 <div class="title-bar-dark !py-2.5 !px-4 flex-shrink-0 flex items-center justify-between">

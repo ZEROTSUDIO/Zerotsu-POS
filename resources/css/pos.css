@@ -1,0 +1,26 @@
+@import "tailwindcss" source(none);
+
+@source "../views/components/layouts/pos.blade.php";
+@source "../views/livewire/pos-terminal.blade.php";
+@source "../../public/js/zerotsudios.js";
+
+@theme {
+    --color-paper: #FFFFFF;
+    --color-dim: #F4F1FA;
+    --color-ink: #0A090D;
+    --color-obsidian: #0A0812;
+    --color-purple: #7C3AED;
+    --color-purple-deep: #5B1AA0;
+    --color-purple-mid: #9333EA;
+    --color-purple-light: #C06BF0;
+    --color-purple-soft: #DDD6FE;
+    --color-purple-ink: #1B0E33;
+
+    --font-display: "Anton", sans-serif;
+    --font-mono: "Space Mono", monospace;
+    --font-body: "Archivo", sans-serif;
+}
+
+@utility border-1.5 {
+    border-width: 1.5px;
+}

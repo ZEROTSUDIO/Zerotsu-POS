@@ -113,7 +113,7 @@ class PosTerminal extends Component
     }
 
     /**
-     * Increment item quantity with stock boundary check.
+     * Increment item quantity using cached cart stock ceiling (verified atomically at checkout).
      */
     public function incrementQuantity(int $productId): void
     {
@@ -121,13 +121,10 @@ class PosTerminal extends Component
             return;
         }
 
-        $product = Product::find($productId);
-        if (!$product) {
-            return;
-        }
-
-        if ($this->cart[$productId]['quantity'] >= $product->stock) {
-            $this->feedbackMessage = "Stok maksimal untuk [{$product->name}] adalah {$product->stock}.";
+        $maxStock = (int) ($this->cart[$productId]['stock'] ?? 0);
+        if ($this->cart[$productId]['quantity'] >= $maxStock) {
+            $name = $this->cart[$productId]['name'] ?? 'Item';
+            $this->feedbackMessage = "Stok maksimal untuk [{$name}] adalah {$maxStock}.";
             return;
         }
 
@@ -665,12 +662,16 @@ class PosTerminal extends Component
 
     public function render()
     {
-        $categories = Category::where('is_active', true)
-            ->withCount('products')
-            ->orderBy('name')
-            ->get();
+        $categories = cache()->remember('pos_active_categories', 300, function () {
+            return Category::where('is_active', true)
+                ->withCount('products')
+                ->orderBy('name')
+                ->get();
+        });
 
-        $totalActiveProducts = Product::where('is_active', true)->count();
+        $totalActiveProducts = cache()->remember('pos_active_products_count', 300, function () {
+            return Product::where('is_active', true)->count();
+        });
 
         $products = Product::with('category')
             ->where('is_active', true)
