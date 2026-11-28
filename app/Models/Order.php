@@ -16,6 +16,7 @@ class Order extends Model
     protected $fillable = [
         'order_number',
         'cashier_id',
+        'cash_register_id',
         'customer_name',
         'subtotal',
         'discount_amount',
@@ -29,6 +30,7 @@ class Order extends Model
     {
         return [
             'status' => OrderStatus::class,
+            'cash_register_id' => 'integer',
             'subtotal' => 'integer',
             'discount_amount' => 'integer',
             'tax_amount' => 'integer',
@@ -39,6 +41,11 @@ class Order extends Model
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    public function cashRegister(): BelongsTo
+    {
+        return $this->belongsTo(CashRegister::class);
     }
 
     public function items(): HasMany

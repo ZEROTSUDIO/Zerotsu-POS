@@ -55,4 +55,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(InventoryMovement::class, 'created_by');
     }
+
+    public function cashRegisters()
+    {
+        return $this->hasMany(CashRegister::class, 'cashier_id');
+    }
+
+    public function cashMovements()
+    {
+        return $this->hasMany(CashMovement::class, 'created_by');
+    }
 }
