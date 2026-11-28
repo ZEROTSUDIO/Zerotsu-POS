@@ -1520,12 +1520,281 @@
                     <span class="text-[10px] text-[#8C849B] font-mono">
                         Dibuka: {{ $summary['opened_at']?->format('d M Y H:i') }} WIB
                     </span>
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            wire:click="$set('showShiftDrawerModal', false)"
+                            class="btn-outline !py-2 !px-3.5 text-xs font-mono font-bold"
+                        >
+                            [ESC] TUTUP
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="openCloseShiftModal"
+                            class="btn-solid !py-2 !px-3.5 text-xs font-mono font-bold !bg-[#0A0812] hover:!bg-[#7C3AED] text-white shadow-[2px_2px_0_#7C3AED]"
+                        >
+                            TUTUP SHIFT &amp; REKONSILIASI
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- ══════════════════════════════════════════════════════════
+         PHASE 5.4: CLOSE SHIFT & CASH RECONCILIATION MODAL
+         ══════════════════════════════════════════════════════════ -->
+    @if ($showCloseShiftModal && $this->activeShiftSummary)
+        @php($closeSummary = $this->activeShiftSummary)
+        @php($diff = $this->closingDiscrepancy)
+        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4">
+            <div class="w-full max-w-lg bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col max-h-[92vh]">
+                <div class="title-bar !py-2.5 !px-4 flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#C06BF0]"></span>
+                        <span>CLOSE SHIFT // {{ $closeSummary['shift_code'] }}</span>
+                    </div>
                     <button
                         type="button"
-                        wire:click="$set('showShiftDrawerModal', false)"
-                        class="btn-outline !py-2 !px-4 text-xs font-mono font-bold"
+                        wire:click="$set('showCloseShiftModal', false)"
+                        class="text-white hover:text-[#C06BF0] text-sm font-bold font-mono focus:outline-none"
                     >
-                        [ESC] TUTUP
+                        [ESC ✕]
+                    </button>
+                </div>
+
+                <div class="p-4 sm:p-5 overflow-y-auto space-y-4 font-mono text-xs text-[#0A090D]">
+                    @if ($closeSummary['pending_orders_count'] > 0)
+                        <div class="p-2.5 bg-[#FEF3C7] border-2 border-[#0A090D] text-[#92400E] text-[11px] font-bold">
+                            PERHATIAN: Masih ada {{ $closeSummary['pending_orders_count'] }} order berstatus PENDING PAYMENT pada shift ini.
+                        </div>
+                    @endif
+
+                    @if ($shiftModalError)
+                        <div class="p-2.5 bg-[#FFF2F2] border-2 border-[#0A090D] text-red-700 text-[11px] font-bold">
+                            ALERT: {{ $shiftModalError }}
+                        </div>
+                    @endif
+
+                    <div class="p-3.5 bg-[#F4F1FA] border-1.5 border-[#0A090D] space-y-1.5">
+                        <div class="flex justify-between text-[11px]">
+                            <span class="text-[#8C849B]">TOTAL PENJUALAN ({{ $closeSummary['total_paid_orders'] }} ORDER):</span>
+                            <span class="font-bold">Rp {{ number_format($closeSummary['gross_sales_total'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between text-[11px]">
+                            <span class="text-[#8C849B]">KAS MASUK / KELUAR:</span>
+                            <span class="font-bold">
+                                +{{ number_format($closeSummary['cash_in_total'], 0, ',', '.') }} / -{{ number_format($closeSummary['cash_out_total'], 0, ',', '.') }}
+                            </span>
+                        </div>
+                        <div class="flex justify-between items-center pt-1.5 border-t border-[#0A090D]/20">
+                            <span class="font-bold text-[#7C3AED]">EXPECTED CASH (SISTEM):</span>
+                            <span class="font-display text-xl text-[#0A090D]">
+                                Rp {{ number_format($closeSummary['expected_cash'], 0, ',', '.') }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-bold text-[#0A090D]">
+                                HITUNG UANG FISIK DI LACI (ACTUAL CASH):
+                            </label>
+                            <button
+                                type="button"
+                                wire:click="setActualCash({{ $closeSummary['expected_cash'] }})"
+                                class="text-[10px] font-bold text-[#7C3AED] hover:text-[#5B1AA0] underline"
+                            >
+                                [SAMAKAN EXPECTED]
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center font-bold text-sm text-[#8C849B]">
+                                Rp
+                            </span>
+                            <input
+                                type="number"
+                                wire:model.live.debounce.150ms="actualCashInput"
+                                min="0"
+                                step="1000"
+                                class="input-brutal w-full !pl-10 !py-2.5 font-mono text-xl font-bold text-[#0A090D] border-2"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Discrepancy Preview -->
+                    <div class="p-3.5 border-2 border-[#0A090D] shadow-[3px_3px_0_#0A090D] {{ $diff === 0 ? 'bg-[#ECFDF5]' : ($diff > 0 ? 'bg-[#F4F1FA]' : 'bg-[#FFF2F2]') }}">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-bold uppercase text-[#8C849B]">SELISIH KAS (ACTUAL - EXPECTED):</div>
+                                <span class="badge-lilac !text-[9px] !py-0.5 !px-2 mt-1 {{ $diff === 0 ? '!bg-[#4EE085]' : ($diff < 0 ? '!bg-[#FF5C5C]' : '') }}">
+                                    {{ $diff === 0 ? 'PAS / MATCH' : ($diff > 0 ? 'SURPLUS (LEBIH)' : 'SHORTAGE (KURANG)') }}
+                                </span>
+                            </div>
+                            <div class="font-display text-2xl {{ $diff < 0 ? 'text-red-600' : 'text-[#0A090D]' }}">
+                                {{ $diff > 0 ? '+' : ($diff < 0 ? '-' : '') }} Rp {{ number_format(abs($diff), 0, ',', '.') }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-[#8C849B] mb-1">
+                            CATATAN PENUTUPAN SHIFT (OPSIONAL):
+                        </label>
+                        <input
+                            type="text"
+                            wire:model="closingNotesInput"
+                            placeholder="e.g. Laci kas cocok, siap serah terima"
+                            class="input-brutal w-full !py-2 text-xs"
+                        >
+                    </div>
+                </div>
+
+                <div class="p-3.5 bg-[#F4F1FA] border-t-2 border-[#0A090D] flex items-center justify-between gap-2 flex-shrink-0">
+                    <button
+                        type="button"
+                        wire:click="openShiftModalOrDrawer"
+                        class="btn-outline !py-2 !px-3.5 text-xs font-mono font-bold"
+                    >
+                        KEMBALI
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="closeShift"
+                        class="btn-solid !py-2.5 !px-4 text-xs font-mono font-bold !bg-[#7C3AED] hover:!bg-[#5B1AA0] text-white shadow-[3px_3px_0_#0A090D]"
+                    >
+                        TUTUP SHIFT &amp; CETAK Z-REPORT
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- ══════════════════════════════════════════════════════════
+         PHASE 5.4: END-OF-SHIFT Z-REPORT MODAL (PRINTABLE)
+         ══════════════════════════════════════════════════════════ -->
+    @if ($showShiftReportModal && !empty($closedShiftReportData))
+        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4">
+            <div class="w-full max-w-sm bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col max-h-[92vh]">
+                <div class="title-bar !py-2 !px-3.5 flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                        <span>Z-REPORT // SHIFT CLOSED</span>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="closeShiftReportModal"
+                        class="text-white hover:text-[#C06BF0] text-xs font-mono font-bold"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <div id="pos-printable-zreport" class="p-5 overflow-y-auto font-mono text-xs text-[#0A090D] space-y-3 bg-white">
+                    <div class="text-center pb-2.5 border-b-2 border-dashed border-[#0A090D]">
+                        <h3 class="font-display text-xl tracking-wider uppercase">ZEROTSU CAFÉ</h3>
+                        <div class="text-[10px] font-bold text-[#7C3AED]">END-OF-SHIFT Z-REPORT</div>
+                    </div>
+
+                    <div class="space-y-0.5 text-[10px] pb-2 border-b border-[#0A090D]/20">
+                        <div class="flex justify-between">
+                            <span class="text-[#8C849B]">SHIFT:</span>
+                            <span class="font-bold">{{ $closedShiftReportData['shift_code'] }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-[#8C849B]">TERMINAL:</span>
+                            <span>{{ $closedShiftReportData['terminal_id'] }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-[#8C849B]">OPERATOR:</span>
+                            <span class="font-bold">{{ $closedShiftReportData['cashier_name'] }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-[#8C849B]">OPENED:</span>
+                            <span>{{ $closedShiftReportData['opened_at_label'] }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-[#8C849B]">CLOSED:</span>
+                            <span>{{ $closedShiftReportData['closed_at_label'] }}</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1 text-[11px] pb-2 border-b border-[#0A090D]/20">
+                        <div class="font-bold text-[10px] text-[#7C3AED]">SALES BREAKDOWN</div>
+                        <div class="flex justify-between">
+                            <span>CASH ({{ $closedShiftReportData['cash_sales_count'] }}):</span>
+                            <span class="font-bold">Rp {{ number_format($closedShiftReportData['cash_sales_total'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>MIDTRANS ({{ $closedShiftReportData['midtrans_sales_count'] }}):</span>
+                            <span class="font-bold">Rp {{ number_format($closedShiftReportData['midtrans_sales_total'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between font-bold pt-1 border-t border-[#0A090D]/15">
+                            <span>GROSS SALES ({{ $closedShiftReportData['total_paid_orders'] }}):</span>
+                            <span>Rp {{ number_format($closedShiftReportData['gross_sales_total'], 0, ',', '.') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1 text-[11px] pb-2 border-b-2 border-dashed border-[#0A090D]">
+                        <div class="font-bold text-[10px] text-[#7C3AED]">DRAWER RECONCILIATION</div>
+                        <div class="flex justify-between">
+                            <span>OPENING CASH:</span>
+                            <span>Rp {{ number_format($closedShiftReportData['opening_cash'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>+ CASH SALES:</span>
+                            <span>Rp {{ number_format($closedShiftReportData['cash_sales_total'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>+ CASH IN:</span>
+                            <span>Rp {{ number_format($closedShiftReportData['cash_in_total'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>- CASH OUT:</span>
+                            <span>Rp {{ number_format($closedShiftReportData['cash_out_total'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between font-bold pt-1 border-t border-[#0A090D]/15">
+                            <span>EXPECTED CASH:</span>
+                            <span>Rp {{ number_format($closedShiftReportData['expected_cash'], 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between font-bold">
+                            <span>ACTUAL CASH:</span>
+                            <span>Rp {{ number_format($closedShiftReportData['actual_cash'], 0, ',', '.') }}</span>
+                        </div>
+                        @php($repDiff = (int) $closedShiftReportData['difference'])
+                        <div class="flex justify-between font-bold p-1.5 bg-[#F4F1FA] border border-[#0A090D] mt-1">
+                            <span>SELISIH:</span>
+                            <span class="{{ $repDiff < 0 ? 'text-red-600' : 'text-[#0A090D]' }}">
+                                {{ $repDiff > 0 ? '+' : ($repDiff < 0 ? '-' : '') }}Rp {{ number_format(abs($repDiff), 0, ',', '.') }}
+                            </span>
+                        </div>
+                    </div>
+
+                    @if (!empty($closedShiftReportData['closing_notes']))
+                        <div class="text-[10px] text-[#4B4556]">
+                            NOTE: {{ $closedShiftReportData['closing_notes'] }}
+                        </div>
+                    @endif
+
+                    <div class="text-center text-[9px] text-[#8C849B] pt-1">
+                        ZEROTSUPOS // SHIFT ARCHIVE VERIFIED
+                    </div>
+                </div>
+
+                <div class="p-3 bg-[#F4F1FA] border-t-2 border-[#0A090D] flex items-center justify-between gap-2 flex-shrink-0">
+                    <button
+                        type="button"
+                        onclick="window.print()"
+                        class="btn-outline !py-2 !px-3 text-xs font-mono font-bold"
+                    >
+                        PRINT Z-REPORT
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="closeShiftReportModal"
+                        class="btn-solid !py-2 !px-4 text-xs font-mono font-bold !bg-[#7C3AED] hover:!bg-[#5B1AA0] text-white shadow-[2px_2px_0_#0A090D]"
+                    >
+                        SELESAI
                     </button>
                 </div>
             </div>

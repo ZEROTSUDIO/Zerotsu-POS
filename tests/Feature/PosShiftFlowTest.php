@@ -93,5 +93,26 @@ class PosShiftFlowTest extends TestCase
             'type' => CashMovementType::CASH_OUT->value,
             'amount' => -22000,
         ]);
+
+        // Close shift with physical count and verify Z-Report & HUD reset
+        $component
+            ->call('openCloseShiftModal')
+            ->assertSet('showShiftDrawerModal', false)
+            ->assertSet('showCloseShiftModal', true)
+            ->assertSet('actualCashInput', 350000)
+            ->set('actualCashInput', 345000)
+            ->set('closingNotesInput', 'Kurang Rp 5.000')
+            ->call('closeShift')
+            ->assertSet('showCloseShiftModal', false)
+            ->assertSet('showShiftReportModal', true)
+            ->assertSet('activeShiftId', null)
+            ->assertDispatched('shift-state-updated', isOpen: false, shiftCode: 'NO SHIFT');
+
+        $closed = $register->fresh();
+        $this->assertEquals(CashRegisterStatus::CLOSED, $closed->status);
+        $this->assertSame(345000, $closed->actual_cash);
+        $this->assertSame(-5000, $closed->difference);
+        $this->assertSame(-5000, $component->get('closedShiftReportData.difference'));
+        $this->assertSame(22000, $component->get('closedShiftReportData.cash_sales_total'));
     }
 }

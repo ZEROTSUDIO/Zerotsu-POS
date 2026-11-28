@@ -29,11 +29,16 @@ class PosTerminal extends Component
     public ?string $activeShiftCode = null;
     public bool $showOpenShiftModal = false;
     public bool $showShiftDrawerModal = false;
+    public bool $showCloseShiftModal = false;
+    public bool $showShiftReportModal = false;
     public int $openingCashInput = 300000;
     public string $openingNotesInput = '';
     public string $cashMovementType = 'cash_in'; // 'cash_in' | 'cash_out'
     public int $cashMovementAmount = 0;
     public string $cashMovementNote = '';
+    public int $actualCashInput = 0;
+    public string $closingNotesInput = '';
+    public array $closedShiftReportData = [];
     public ?string $shiftModalError = null;
 
     // Phase 3.2 Filtering & Search State
@@ -348,6 +353,75 @@ class PosTerminal extends Component
             ->get();
     }
 
+    public function openCloseShiftModal(CashRegisterService $cashRegisterService): void
+    {
+        $this->shiftModalError = null;
+        $shift = $this->syncActiveShift($cashRegisterService);
+
+        if (!$shift) {
+            $this->showShiftDrawerModal = false;
+            $this->showOpenShiftModal = true;
+            return;
+        }
+
+        $this->actualCashInput = $shift->expected_cash;
+        $this->closingNotesInput = '';
+        $this->showShiftDrawerModal = false;
+        $this->showCloseShiftModal = true;
+    }
+
+    public function setActualCash(int $amount): void
+    {
+        $this->actualCashInput = max(0, $amount);
+    }
+
+    #[Computed]
+    public function closingDiscrepancy(): int
+    {
+        $expected = (int) ($this->activeShiftSummary['expected_cash'] ?? 0);
+        return $this->actualCashInput - $expected;
+    }
+
+    public function closeShift(CashRegisterService $cashRegisterService): void
+    {
+        $this->shiftModalError = null;
+        $shift = $this->syncActiveShift($cashRegisterService);
+
+        if (!$shift) {
+            $this->shiftModalError = 'Tidak ada shift aktif untuk ditutup.';
+            return;
+        }
+
+        try {
+            $closed = $cashRegisterService->closeShift(
+                register: $shift,
+                actualCash: max(0, $this->actualCashInput),
+                notes: trim($this->closingNotesInput) ?: null
+            );
+
+            $summary = $cashRegisterService->getShiftSummary($closed);
+            $summary['closing_notes'] = $closed->closing_notes;
+            $summary['opened_at_label'] = $closed->opened_at?->format('d M Y · H:i') . ' WIB';
+            $summary['closed_at_label'] = $closed->closed_at?->format('d M Y · H:i') . ' WIB';
+
+            $this->closedShiftReportData = $summary;
+            $this->showCloseShiftModal = false;
+            $this->showShiftReportModal = true;
+            $this->closingNotesInput = '';
+
+            $this->syncActiveShift($cashRegisterService);
+            $this->feedbackMessage = "Shift {$closed->shift_code} telah ditutup dan direkonsiliasi.";
+        } catch (\Throwable $e) {
+            $this->shiftModalError = $e->getMessage();
+        }
+    }
+
+    public function closeShiftReportModal(): void
+    {
+        $this->showShiftReportModal = false;
+        $this->closedShiftReportData = [];
+    }
+
     #[On('trigger-checkout')]
     public function openCheckoutModal(CashRegisterService $cashRegisterService): void
     {
@@ -375,6 +449,8 @@ class PosTerminal extends Component
         $this->showSnapSimulatorModal = false;
         $this->showOpenShiftModal = false;
         $this->showShiftDrawerModal = false;
+        $this->showCloseShiftModal = false;
+        $this->showShiftReportModal = false;
         $this->shiftModalError = null;
     }
 

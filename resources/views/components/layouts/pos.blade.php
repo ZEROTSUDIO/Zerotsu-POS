@@ -63,15 +63,17 @@
             font-weight: 800;
         }
 
-        /* Thermal Receipt Printer CSS (58mm / 80mm) */
+        /* Thermal Receipt & Z-Report Printer CSS (58mm / 80mm) */
         @media print {
             body * {
                 visibility: hidden;
             }
-            #pos-printable-receipt, #pos-printable-receipt * {
+            #pos-printable-receipt, #pos-printable-receipt *,
+            #pos-printable-zreport, #pos-printable-zreport * {
                 visibility: visible;
             }
-            #pos-printable-receipt {
+            #pos-printable-receipt,
+            #pos-printable-zreport {
                 position: fixed;
                 left: 0;
                 top: 0;

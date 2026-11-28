@@ -155,11 +155,11 @@ ZerotsuPOS is built to prove real-world software engineering depth beyond simple
 - [ ] Verify database updates: `payments.status = SETTLEMENT`, `orders.status = PAID`, `inventory_movements` recorded.
 - [ ] Test edge cases: Expired QRIS, customer cancel, duplicate webhook callback.
 
-### Phase 5: Cashier Shifts & Reconciliation
-- [ ] Open shift drawer modal with initial opening cash.
-- [ ] Cash in / Cash out movements (petty cash, operational expenses).
-- [ ] Close shift modal: enter physical cash count, compute expected vs actual difference.
-- [ ] End-of-shift summary report.
+### Phase 5: Cashier Shifts & Reconciliation (COMPLETED ✅)
+- [x] Open shift drawer modal with initial opening cash.
+- [x] Cash in / Cash out movements (petty cash, operational expenses).
+- [x] Close shift modal: enter physical cash count, compute expected vs actual difference.
+- [x] End-of-shift summary report.
 
 ### Phase 6: Refunds & Stock Restoration
 - [ ] Full and partial refund requests.
