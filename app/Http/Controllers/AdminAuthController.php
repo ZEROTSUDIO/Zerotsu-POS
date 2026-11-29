@@ -11,22 +11,33 @@ class AdminAuthController extends Controller
 {
     public function index()
     {
-        return view('admin.auth.login');
+        return view('auth.login');
     }
 
     public function store(LoginRequest $request)
     {
+        $login = trim((string) $request->input('login'));
+        $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
-
-        if (! Auth::attempt($request->only('email', 'password'), $request->boolean('remember'))) {
+        if (! Auth::attempt([$field => $login, 'password' => $request->input('password')], $request->boolean('remember'))) {
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'login' => trans('auth.failed'),
+            ]);
+        }
+
+        if (! Auth::user()?->is_active) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'login' => 'Akun Anda sedang dinonaktifkan. Hubungi Administrator.',
             ]);
         }
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('admin'));
+        return redirect()->intended(route('pos'));
     }
 
     public function destroy(Request $request)
@@ -37,6 +48,6 @@ class AdminAuthController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect()->route('login');
     }
 }

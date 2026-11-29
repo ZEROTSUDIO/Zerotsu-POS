@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -25,6 +26,8 @@ class AdminUserSeeder extends Seeder
                 'name' => $name,
                 'username' => $username,
                 'password' => Hash::make($password),
+                'role' => UserRole::ADMIN,
+                'is_active' => true,
             ]
         );
     }

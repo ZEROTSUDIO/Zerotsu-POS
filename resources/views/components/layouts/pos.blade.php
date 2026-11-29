@@ -220,11 +220,34 @@
                         <div class="text-xs font-mono font-bold text-white leading-none">
                             {{ auth()->user()->name ?? 'Zerotsu Cashier' }}
                         </div>
-                        <div class="text-[9px] font-mono text-[#C06BF0] font-bold tracking-widest mt-0.5 leading-none">
-                            OPERATOR
+                        <div class="text-[9px] font-mono text-[#C06BF0] font-bold tracking-widest mt-0.5 leading-none uppercase">
+                            {{ auth()->user()?->role?->value ?? 'OPERATOR' }}
                         </div>
                     </div>
                 </div>
+
+                @if (auth()->user()?->isAdmin() && Route::has('admin.users'))
+                    <a
+                        href="{{ route('admin.users') }}"
+                        class="px-2.5 py-1.5 bg-[#7C3AED] hover:bg-[#5B1AA0] text-white border border-[#0A090D] font-mono text-[10px] font-bold tracking-wider transition-colors"
+                        title="Open Admin Backoffice"
+                    >
+                        ADMIN
+                    </a>
+                @endif
+
+                @auth
+                    <form method="POST" action="{{ route('logout') }}" class="inline">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="px-2.5 py-1.5 bg-[#140C24] hover:bg-[#FF5C5C] text-[#DDD6FE] hover:text-[#0A090D] border border-[#38225C] font-mono text-[10px] font-bold tracking-wider transition-colors"
+                            title="Sign Out"
+                        >
+                            LOGOUT
+                        </button>
+                    </form>
+                @endauth
 
                 <!-- Fullscreen Toggle Button -->
                 <button 

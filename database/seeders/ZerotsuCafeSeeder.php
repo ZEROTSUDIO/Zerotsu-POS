@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\InventoryMovementType;
+use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\InventoryMovement;
 use App\Models\Product;
@@ -15,13 +16,26 @@ class ZerotsuCafeSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Create Default Cashier / Admin User
-        $cashier = User::firstOrCreate(
+        // 1. Create Default Admin & Cashier Users
+        User::updateOrCreate(
+            ['email' => 'admin@zerotsu.test'],
+            [
+                'name' => 'Zerotsu Admin',
+                'username' => 'admin',
+                'password' => Hash::make('password'),
+                'role' => UserRole::ADMIN,
+                'is_active' => true,
+            ]
+        );
+
+        $cashier = User::updateOrCreate(
             ['email' => 'cashier@zerotsu.test'],
             [
                 'name' => 'Zerotsu Cashier',
                 'username' => 'cashier',
                 'password' => Hash::make('password'),
+                'role' => UserRole::CASHIER,
+                'is_active' => true,
             ]
         );
 

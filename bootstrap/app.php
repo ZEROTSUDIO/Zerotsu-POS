@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/*',
             'webhooks/*',
         ]);
+        $middleware->alias([
+            'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+        ]);
         $middleware->redirectGuestsTo(fn() => route('login'));
         $middleware->redirectUsersTo(fn() => route('pos'));
     })
