@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Payments\Gateways\MidtransPaymentGateway;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
@@ -41,14 +42,35 @@ class MidtransWebhookController extends Controller
             ], 403);
         }
 
-        // 2. Eksekusi perubahan status dan logika bisnis
+        // 2. Abaikan secara aman (HTTP 200) jika order_id tidak dikenal (mis. test notification dashboard)
+        if (!Order::where('order_number', $result->orderNumber)->exists()) {
+            Log::info('Midtrans Webhook Ignored: Order not found', [
+                'order_id' => $result->orderNumber,
+            ]);
+
+            return response()->json([
+                'status' => 'ignored',
+                'message' => 'Order not found; notification ignored',
+                'order_id' => $result->orderNumber,
+            ], 200);
+        }
+
+        // 3. Eksekusi perubahan status dan logika bisnis
         if ($result->internalStatus === PaymentStatus::SETTLEMENT) {
-            $this->orderService->settlePaymentFromWebhook(
+            $settled = $this->orderService->settlePaymentFromWebhook(
                 orderNumber: $result->orderNumber,
                 providerTransactionId: $result->providerTransactionId ?? 'UNKNOWN',
                 paymentType: $result->paymentType,
                 rawPayload: $payload
             );
+
+            if (!$settled) {
+                return response()->json([
+                    'status' => 'ignored',
+                    'message' => 'Order not found; notification ignored',
+                    'order_id' => $result->orderNumber,
+                ], 200);
+            }
         } else {
             $this->orderService->updatePaymentStatusFromWebhook(
                 orderNumber: $result->orderNumber,
@@ -58,7 +80,7 @@ class MidtransWebhookController extends Controller
             );
         }
 
-        // 3. Selalu beri HTTP 200 OK ke Midtrans agar tidak melakukan retry berulang
+        // 4. Selalu beri HTTP 200 OK ke Midtrans agar tidak melakukan retry berulang
         return response()->json([
             'status' => 'success',
             'message' => 'Notification processed successfully',

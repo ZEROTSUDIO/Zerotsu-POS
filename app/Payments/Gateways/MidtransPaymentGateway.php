@@ -17,14 +17,17 @@ class MidtransPaymentGateway implements PaymentGatewayInterface
 {
     protected string $serverKey;
     protected string $clientKey;
+    protected string $signatureKey;
     protected bool $isProduction;
     protected string $snapUrl;
     protected string $coreApiUrl;
 
     public function __construct()
     {
-        $this->serverKey = Config::get('midtrans.server_key', '');
-        $this->clientKey = Config::get('midtrans.client_key', '');
+        $this->serverKey = trim((string) Config::get('midtrans.server_key', ''));
+        $this->clientKey = trim((string) Config::get('midtrans.client_key', ''));
+        $signatureKey = trim((string) Config::get('midtrans.signature_key', ''));
+        $this->signatureKey = $signatureKey !== '' ? $signatureKey : $this->serverKey;
         $this->isProduction = Config::get('midtrans.is_production', false);
         $this->snapUrl = Config::get('midtrans.snap_url');
         $this->coreApiUrl = Config::get('midtrans.core_api_url');
@@ -157,13 +160,36 @@ class MidtransPaymentGateway implements PaymentGatewayInterface
      */
     public function handleWebhook(array $payload): WebhookResultDTO
     {
-        $orderId = $payload['order_id'] ?? '';
-        $statusCode = $payload['status_code'] ?? '';
-        $grossAmount = $payload['gross_amount'] ?? '';
-        $signatureKey = $payload['signature_key'] ?? '';
+        $orderId = $payload['order_id'] ?? null;
+        $statusCode = $payload['status_code'] ?? null;
+        $grossAmount = $payload['gross_amount'] ?? null;
+        $signatureKey = $payload['signature_key'] ?? null;
 
-        // Hitung SHA-512 Signature: SHA512(order_id + status_code + gross_amount + ServerKey)
-        $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $this->serverKey);
+        if (
+            $this->signatureKey === ''
+            || !is_scalar($orderId)
+            || !is_scalar($statusCode)
+            || !is_scalar($grossAmount)
+            || !is_string($signatureKey)
+            || $signatureKey === ''
+        ) {
+            Log::warning('Midtrans Webhook: Payload atau Signature Key tidak lengkap untuk verifikasi signature.', [
+                'order_id' => is_scalar($orderId) ? (string) $orderId : null,
+                'has_signature_key' => $this->signatureKey !== '',
+            ]);
+
+            return WebhookResultDTO::invalid(
+                errorMessage: 'Signature verification failed',
+                rawPayload: $payload
+            );
+        }
+
+        $orderId = (string) $orderId;
+        $statusCode = (string) $statusCode;
+        $grossAmount = (string) $grossAmount;
+
+        // Hitung SHA-512 Signature: SHA512(order_id + status_code + gross_amount + SignatureSecretKey)
+        $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $this->signatureKey);
 
         if (!hash_equals($expectedSignature, $signatureKey)) {
             Log::warning('Midtrans Webhook: Signature TIDAK VALID!', [
