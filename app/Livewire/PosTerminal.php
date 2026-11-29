@@ -452,6 +452,10 @@ class PosTerminal extends Component
         $this->showCloseShiftModal = false;
         $this->showShiftReportModal = false;
         $this->shiftModalError = null;
+
+        if ($this->showSnapWaitingModal) {
+            $this->cancelPendingOrder();
+        }
     }
 
     public function setCashTendered(int $amount): void
@@ -658,12 +662,20 @@ class PosTerminal extends Component
         if ($order->status === \App\Enums\OrderStatus::PAID) {
             $paymentType = $order->latestPayment?->payment_type ?? 'MIDTRANS ONLINE';
             $this->completeOnlineOrderReceipt($this->pendingOrderNumber, strtoupper($paymentType));
-        } elseif (in_array($order->status, [\App\Enums\OrderStatus::CANCELLED, \App\Enums\OrderStatus::EXPIRED])) {
+        } elseif (
+            $order->status === \App\Enums\OrderStatus::CANCELLED ||
+            in_array($order->latestPayment?->status, [
+                \App\Enums\PaymentStatus::EXPIRED,
+                \App\Enums\PaymentStatus::CANCELLED,
+                \App\Enums\PaymentStatus::DENIED,
+            ], true)
+        ) {
             $this->showSnapWaitingModal = false;
             $this->showSnapSimulatorModal = false;
             $this->pendingOrderNumber = null;
             $this->pendingSnapToken = null;
-            $this->feedbackMessage = "Transaksi [{$order->order_number}] berstatus {$order->status->value}.";
+            $paymentStatusLabel = $order->latestPayment?->status?->value ?? $order->status->value;
+            $this->feedbackMessage = "Transaksi [{$order->order_number}] berstatus {$paymentStatusLabel}.";
         }
     }
 

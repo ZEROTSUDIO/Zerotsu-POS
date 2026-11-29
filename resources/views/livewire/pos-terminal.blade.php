@@ -1073,8 +1073,9 @@
          ══════════════════════════════════════════════════════════ -->
     @if ($showSnapWaitingModal)
         <div 
+            wire:key="modal-snap-waiting"
             wire:poll.2000ms="checkPendingPaymentStatus"
-            class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4 animate-in fade-in duration-150"
+            class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4"
         >
             <div class="w-full max-w-md bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col">
                 <!-- Title Bar Strip -->
@@ -1161,7 +1162,7 @@
          PHASE 3.5: MIDTRANS SNAP SANDBOX SIMULATOR MODAL
          ══════════════════════════════════════════════════════════ -->
     @if ($showSnapSimulatorModal)
-        <div class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div wire:key="modal-snap-simulator" class="fixed inset-0 z-[60] bg-[#0A090D]/85 flex items-center justify-center p-4">
             <div class="w-full max-w-lg bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col">
                 <!-- Dark Title Bar Strip -->
                 <div class="title-bar-dark !py-2.5 !px-4 flex-shrink-0 flex items-center justify-between">
