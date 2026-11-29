@@ -1,7 +1,9 @@
 @import "tailwindcss" source(none);
 
 @source "../views/components/layouts/pos.blade.php";
+@source "../views/components/layouts/admin.blade.php";
 @source "../views/livewire/pos-terminal.blade.php";
+@source "../views/livewire/admin/**/*.blade.php";
 @source "../views/auth/login.blade.php";
 @source "../../public/js/zerotsudios.js";
 @source "../../app/Enums/OrderStatus.php";
