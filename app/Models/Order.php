@@ -63,6 +63,27 @@ class Order extends Model
         return $this->hasOne(Payment::class)->latestOfMany();
     }
 
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    public function totalRefundedAmount(): int
+    {
+        return (int) $this->refunds()->sum('amount');
+    }
+
+    public function refundableAmount(): int
+    {
+        return max(0, $this->total_amount - $this->totalRefundedAmount());
+    }
+
+    public function isRefundable(): bool
+    {
+        return in_array($this->status, [OrderStatus::PAID, OrderStatus::PARTIALLY_REFUNDED], true)
+            && $this->refundableAmount() > 0;
+    }
+
     public function isPaid(): bool
     {
         return $this->status === OrderStatus::PAID;

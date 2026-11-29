@@ -204,8 +204,16 @@ class CashRegisterService
             $movements->where('type', CashMovementType::CASH_OUT)->sum('amount')
         );
 
+        $cashRefundsTotal = (int) abs(
+            $movements->where('type', CashMovementType::REFUND_CASH)->sum('amount')
+        );
+
         $paidOrders = Order::where('cash_register_id', $register->id)
-            ->where('status', OrderStatus::PAID)
+            ->whereIn('status', [
+                OrderStatus::PAID,
+                OrderStatus::PARTIALLY_REFUNDED,
+                OrderStatus::REFUNDED,
+            ])
             ->with('latestPayment')
             ->get();
 
@@ -245,6 +253,7 @@ class CashRegisterService
             'pending_orders_count' => $pendingOrdersCount,
             'cash_in_total' => $cashInTotal,
             'cash_out_total' => $cashOutTotal,
+            'cash_refunds_total' => $cashRefundsTotal,
             'expected_cash' => $register->expected_cash,
             'actual_cash' => $register->actual_cash,
             'difference' => $register->difference,

@@ -94,7 +94,10 @@ ZerotsuPOS is built to prove real-world software engineering depth beyond simple
 5. **`payments`**: Payment records (`payment_method`, `provider`, `amount`, `status`, `provider_transaction_id`, `snap_token`, `snap_redirect_url`, `paid_at`).
 6. **`payment_events`**: Audit log of raw provider webhooks (`event_type`, `provider_event_id`, `payload`, `processed_at`).
 7. **`inventory_movements`**: Immutable stock ledger (`type`, `quantity`, `stock_before`, `stock_after`, `reference_type`, `reference_id`, `note`).
-8. **`cash_registers`** *(Phase 6)*: Cashier shift tracking (`opening_cash`, `expected_cash`, `actual_cash`, `difference`, `status`).
+8. **`cash_registers`** *(Phase 5)*: Cashier shift tracking (`shift_code`, `opening_cash`, `expected_cash`, `actual_cash`, `difference`, `status`).
+9. **`cash_movements`** *(Phase 5)*: Immutable cash drawer ledger (`type`, `amount`, `balance_before`, `balance_after`, `reference_type`, `reference_id`, `note`).
+10. **`ingredients`, `ingredient_movements`, `product_recipes`** *(Phase 8)*: Raw material inventory ledger & café bill-of-materials (BOM) recipes.
+11. **`settings`** *(Phase 10)*: Store profile, tax rate, and receipt configuration.
 
 ---
 
@@ -148,29 +151,51 @@ ZerotsuPOS is built to prove real-world software engineering depth beyond simple
   - [x] Floating developer toolbar for instant local webhook simulation (Settlement, Expire, Cancel).
   - [x] Verification of SHA-512 validation, stock deduction, and duplicate event idempotency.
 
-### Phase 4: Webhook Tunneling & Real Sandbox Testing
-- [ ] Expose local webhook via ngrok: `ngrok http 80`.
-- [ ] Configure Notification URL in Midtrans Sandbox Dashboard: `https://<ngrok-id>.ngrok-free.app/api/webhooks/midtrans`.
-- [ ] Perform real test transactions using Midtrans Simulator (GoPay, QRIS, Virtual Account BCA/Mandiri).
-- [ ] Verify database updates: `payments.status = SETTLEMENT`, `orders.status = PAID`, `inventory_movements` recorded.
-- [ ] Test edge cases: Expired QRIS, customer cancel, duplicate webhook callback.
+### Phase 4: Webhook Tunneling & Real Sandbox Testing (COMPLETED ✅)
+- [x] Expose local webhook via ngrok: `ngrok http --host-header=zerotsu-pos.test 80`.
+- [x] Configure Notification URL in Midtrans Sandbox Dashboard: `https://<ngrok-id>.ngrok-free.app/api/webhooks/midtrans`.
+- [x] Perform real test transactions using Midtrans Simulator (GoPay, QRIS, Virtual Account BCA/Mandiri).
+- [x] Verify database updates: `payments.status = SETTLEMENT`, `orders.status = PAID`, `inventory_movements` recorded.
+- [x] Test edge cases: Expired QRIS, customer cancel, duplicate webhook callback.
 
 ### Phase 5: Cashier Shifts & Reconciliation (COMPLETED ✅)
 - [x] Open shift drawer modal with initial opening cash.
 - [x] Cash in / Cash out movements (petty cash, operational expenses).
 - [x] Close shift modal: enter physical cash count, compute expected vs actual difference.
-- [x] End-of-shift summary report.
+- [x] End-of-shift summary report (printable thermal Z-Report).
 
-### Phase 6: Refunds & Stock Restoration
-- [ ] Full and partial refund requests.
-- [ ] Update payment & order status to `REFUNDED`.
-- [ ] Automatically restore product stock via `InventoryMovement` (type: `REFUND`).
-- [ ] Prevent refunds exceeding original payment amount.
+### Phase 6: Refunds, Order Lookup & Stock Restoration
+- [ ] Recent orders / transaction history lookup modal in POS (search by order number or customer).
+- [ ] Full and partial refund service (`RefundService`) with over-refund validation (`<= original_paid_amount`).
+- [ ] Update payment & order status (`REFUNDED` / `PARTIALLY_REFUNDED`) and restore item stock via `InventoryMovement` (`REFUND`).
+- [ ] Automatically record `CashMovementType::REFUND_CASH` on active shift drawer when refunding cash orders.
+- [ ] Feature tests for full refund, partial refund, stock restoration, and drawer balance updates.
 
-### Phase 7: Reporting, COGS & Polishing
-- [ ] Daily sales & gross profit dashboard (Revenue - COGS = Gross Margin).
-- [ ] Printable thermal receipt layout (with monospace font and clean borders).
-- [ ] Automated feature tests covering order lifecycle, webhook idempotency, and stock consistency.
+### Phase 7: Authentication, Cashier Users & Template Cleanup
+- [ ] Add `role` (`admin` / `cashier`), `is_active`, and optional `pin_code` to `users` table.
+- [ ] Build Zerotsudios UI `/login` & `/logout` flow and role-based middleware (`admin` vs `cashier`).
+- [ ] Admin **Cashier & User Management CRUD** (create/edit/deactivate cashiers, reset password/PIN, view per-cashier shift counts).
+- [ ] Clean up unused starter CMS files (`Articles`, `Topics`, `Contacts`, `Catalogues`, legacy `front/` views & outdated starter tests).
+
+### Phase 8: Admin Backoffice — Menu CRUD, Stock Opname & Ingredients (BOM)
+- [ ] Build lightweight Zerotsudios UI **Admin Shell** (`/admin/*`) using precompiled static Tailwind CSS (no CDN runtime overhead).
+- [ ] **Categories & Menu Items CRUD**: Create/edit/deactivate categories and products (`sku`, `cost_price`, `selling_price`, `minimum_stock`, `is_active`), invalidating POS cache automatically on save.
+- [ ] **Finished Goods Stock Management**: Restock (`PURCHASE`), Stock Opname (`ADJUSTMENT`), and Waste/Spoilage (`DAMAGE`) forms with full `inventory_movements` audit log and low-stock badges.
+- [ ] **Ingredients & Café Recipes (BOM)**:
+  - `ingredients` & `ingredient_movements` double-entry ledger (`gr`, `ml`, `pcs`, unit cost, minimum stock).
+  - `product_recipes` linking menu items to raw ingredient quantities (e.g., beans, milk, syrup, cup) with auto-calculated HPP/COGS and automatic ingredient deduction on sale.
+
+### Phase 9: Finance Dashboard, Shift Audit & Reports
+- [ ] **Finance Overview Dashboard** (`/admin/finance`): Filter by Today / 7 Days / Month / Custom Range — Gross Sales, Discounts, Tax (PB1), Net Sales, **COGS (HPP)**, **Gross Profit & Margin %**, and Refunds.
+- [ ] **Payment & Webhook Audit**: Cash vs. Midtrans (QRIS/VA/GoPay) revenue breakdown + searchable `payment_events` webhook log viewer.
+- [ ] **Shift Reconciliation History**: Browse all closed & open `cash_registers`, inspect `cash_movements` (petty cash in/out), review surplus/shortage discrepancies, and reprint Z-Reports.
+- [ ] **Product Performance & CSV Exports**: Top-selling items, low-stock alerts, and lightweight CSV exports for orders, shifts, and stock movements.
+
+### Phase 10: Café QoL Features & Final Polish
+- [ ] **Store & Tax Settings**: Database-backed café profile (name, address, receipt footer, default PB1 %, currency formatting) replacing hardcoded receipt/layout text.
+- [ ] **Open Bills / Park Order (`DRAFT`)**: Save unpaid table orders as `OrderStatus::DRAFT` and resume them later for dine-in cafés.
+- [ ] **Configurable Discount Presets / Promo Rules**: Manage discount presets in Admin instead of hardcoded POS chips.
+- [ ] **Full Automated Test Suite**: Comprehensive PHPUnit coverage across checkout, Midtrans webhooks/idempotency, shifts, refunds, recipes, and RBAC.
 
 ---
 

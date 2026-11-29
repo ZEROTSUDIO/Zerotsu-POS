@@ -6,6 +6,7 @@ use App\Enums\InventoryMovementType;
 use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Refund;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -99,6 +100,53 @@ class InventoryService
                     'reference_type' => Order::class,
                     'reference_id' => $order->id,
                     'note' => "Pengembalian stok: {$reason} (Order #{$order->order_number})",
+                    'created_by' => $actor?->id,
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Restore exact item quantities for a specific full or partial Refund record.
+     *
+     * @param array<int, array{product_id: int, quantity: int}> $itemsToRestore
+     */
+    public function restoreItemsForRefund(
+        Order $order,
+        Refund $refund,
+        array $itemsToRestore,
+        ?User $actor = null
+    ): void {
+        DB::transaction(function () use ($order, $refund, $itemsToRestore, $actor) {
+            foreach ($itemsToRestore as $entry) {
+                $qty = (int) ($entry['quantity'] ?? 0);
+                $productId = (int) ($entry['product_id'] ?? 0);
+
+                if ($qty <= 0 || $productId <= 0) {
+                    continue;
+                }
+
+                $product = Product::where('id', $productId)->lockForUpdate()->first();
+                if (!$product) {
+                    continue;
+                }
+
+                $stockBefore = $product->stock;
+                $stockAfter = $stockBefore + $qty;
+
+                $product->update([
+                    'stock' => $stockAfter,
+                ]);
+
+                InventoryMovement::create([
+                    'product_id' => $product->id,
+                    'type' => InventoryMovementType::REFUND,
+                    'quantity' => $qty,
+                    'stock_before' => $stockBefore,
+                    'stock_after' => $stockAfter,
+                    'reference_type' => Refund::class,
+                    'reference_id' => $refund->id,
+                    'note' => "Refund #{$refund->refund_number} (Order #{$order->order_number}): {$refund->reason}",
                     'created_by' => $actor?->id,
                 ]);
             }
