@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Services\CashRegisterService;
 use App\Services\OrderService;
+use App\Services\RefundService;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -40,6 +41,17 @@ class PosTerminal extends Component
     public string $closingNotesInput = '';
     public array $closedShiftReportData = [];
     public ?string $shiftModalError = null;
+
+    // Phase 6 Order History & Refund State
+    public bool $showOrderHistoryModal = false;
+    public string $orderHistorySearch = '';
+    public ?int $selectedRefundOrderId = null;
+    public array $refundQuantities = [];
+    public int $refundAmountInput = 0;
+    public string $refundMethodInput = 'cash'; // 'cash' | 'non_cash'
+    public bool $refundRestoreStock = true;
+    public string $refundReasonInput = '';
+    public ?string $refundModalError = null;
 
     // Phase 3.2 Filtering & Search State
     public string $search = '';
@@ -441,6 +453,217 @@ class PosTerminal extends Component
         $this->feedbackMessage = null;
     }
 
+    // ══════════════════════════════════════════════════════════
+    // PHASE 6: ORDER HISTORY & REFUNDS
+    // ══════════════════════════════════════════════════════════
+
+    public function openOrderHistoryModal(): void
+    {
+        $this->orderHistorySearch = '';
+        $this->selectedRefundOrderId = null;
+        $this->refundQuantities = [];
+        $this->refundAmountInput = 0;
+        $this->refundReasonInput = '';
+        $this->refundModalError = null;
+        $this->showOrderHistoryModal = true;
+    }
+
+    public function closeOrderHistoryModal(): void
+    {
+        $this->showOrderHistoryModal = false;
+        $this->selectedRefundOrderId = null;
+        $this->refundQuantities = [];
+        $this->refundModalError = null;
+    }
+
+    public function selectOrderForRefund(int $orderId): void
+    {
+        $this->refundModalError = null;
+        $order = Order::with(['items.refundItems', 'latestPayment', 'refunds'])->find($orderId);
+
+        if (!$order) {
+            $this->refundModalError = 'Order tidak ditemukan.';
+            return;
+        }
+
+        $this->selectedRefundOrderId = $order->id;
+        $this->refundQuantities = [];
+        foreach ($order->items as $item) {
+            $this->refundQuantities[$item->id] = $item->refundableQuantity();
+        }
+
+        $this->refundAmountInput = $order->refundableAmount();
+        $this->refundMethodInput = ($order->latestPayment?->payment_method === PaymentMethod::CASH) ? 'cash' : 'non_cash';
+        $this->refundRestoreStock = true;
+        $this->refundReasonInput = '';
+    }
+
+    public function clearSelectedRefundOrder(): void
+    {
+        $this->selectedRefundOrderId = null;
+        $this->refundQuantities = [];
+        $this->refundAmountInput = 0;
+        $this->refundModalError = null;
+    }
+
+    public function incrementRefundQty(int $orderItemId): void
+    {
+        $order = $this->selectedRefundOrder;
+        if (!$order) {
+            return;
+        }
+
+        $item = $order->items->firstWhere('id', $orderItemId);
+        if (!$item) {
+            return;
+        }
+
+        $maxQty = $item->refundableQuantity();
+        $current = (int) ($this->refundQuantities[$orderItemId] ?? 0);
+        if ($current < $maxQty) {
+            $this->refundQuantities[$orderItemId] = $current + 1;
+            $this->recalculateRefundAmount($order);
+        }
+    }
+
+    public function decrementRefundQty(int $orderItemId): void
+    {
+        $order = $this->selectedRefundOrder;
+        if (!$order) {
+            return;
+        }
+
+        $current = (int) ($this->refundQuantities[$orderItemId] ?? 0);
+        if ($current > 0) {
+            $this->refundQuantities[$orderItemId] = $current - 1;
+            $this->recalculateRefundAmount($order);
+        }
+    }
+
+    public function selectAllRefundItems(): void
+    {
+        $order = $this->selectedRefundOrder;
+        if (!$order) {
+            return;
+        }
+
+        foreach ($order->items as $item) {
+            $this->refundQuantities[$item->id] = $item->refundableQuantity();
+        }
+
+        $this->refundAmountInput = $order->refundableAmount();
+    }
+
+    protected function recalculateRefundAmount(Order $order): void
+    {
+        $allMaxSelected = true;
+        $selectedSubtotal = 0;
+
+        foreach ($order->items as $item) {
+            $maxQty = $item->refundableQuantity();
+            $selectedQty = min($maxQty, max(0, (int) ($this->refundQuantities[$item->id] ?? 0)));
+            if ($selectedQty !== $maxQty) {
+                $allMaxSelected = false;
+            }
+            $selectedSubtotal += $item->unit_price * $selectedQty;
+        }
+
+        if ($allMaxSelected) {
+            $this->refundAmountInput = $order->refundableAmount();
+            return;
+        }
+
+        if ($order->subtotal <= 0 || $selectedSubtotal <= 0) {
+            $this->refundAmountInput = 0;
+            return;
+        }
+
+        $proportional = (int) round(($selectedSubtotal / $order->subtotal) * $order->total_amount);
+        $this->refundAmountInput = min($order->refundableAmount(), max(0, $proportional));
+    }
+
+    public function processOrderRefund(RefundService $refundService, CashRegisterService $cashRegisterService): void
+    {
+        $this->refundModalError = null;
+        $order = $this->selectedRefundOrder;
+
+        if (!$order) {
+            $this->refundModalError = 'Pilih order yang akan di-refund.';
+            return;
+        }
+
+        $activeShift = $this->syncActiveShift($cashRegisterService);
+        if ($this->refundMethodInput === 'cash' && !$activeShift) {
+            $this->refundModalError = 'Buka shift kasir terlebih dahulu untuk refund tunai dari laci.';
+            return;
+        }
+
+        $itemsPayload = [];
+        foreach ($this->refundQuantities as $orderItemId => $qty) {
+            $q = (int) $qty;
+            if ($q > 0) {
+                $itemsPayload[] = [
+                    'order_item_id' => (int) $orderItemId,
+                    'quantity' => $q,
+                ];
+            }
+        }
+
+        try {
+            $refund = $refundService->processRefund(
+                order: $order,
+                items: $itemsPayload,
+                amount: (int) $this->refundAmountInput,
+                reason: $this->refundReasonInput,
+                refundMethod: $this->refundMethodInput,
+                restoreStock: $this->refundRestoreStock,
+                activeRegister: $activeShift,
+                actor: auth()->user()
+            );
+
+            $this->selectedRefundOrderId = null;
+            $this->refundQuantities = [];
+            $this->refundReasonInput = '';
+            $this->refundAmountInput = 0;
+            unset($this->recentOrders, $this->selectedRefundOrder, $this->activeShiftSummary, $this->activeShiftMovements);
+
+            $this->feedbackMessage = "Refund {$refund->refund_number} (Rp " . number_format($refund->amount, 0, ',', '.') . ") untuk Order #{$order->order_number} berhasil diproses.";
+        } catch (\Throwable $e) {
+            $this->refundModalError = $e->getMessage();
+        }
+    }
+
+    #[Computed]
+    public function recentOrders()
+    {
+        if (!$this->showOrderHistoryModal) {
+            return collect();
+        }
+
+        $term = trim($this->orderHistorySearch);
+
+        return Order::with(['items.refundItems', 'latestPayment', 'refunds'])
+            ->when($term !== '', function ($query) use ($term) {
+                $query->where(function ($sub) use ($term) {
+                    $sub->where('order_number', 'like', "%{$term}%")
+                        ->orWhere('customer_name', 'like', "%{$term}%");
+                });
+            })
+            ->latest('id')
+            ->limit(20)
+            ->get();
+    }
+
+    #[Computed]
+    public function selectedRefundOrder(): ?Order
+    {
+        if (!$this->selectedRefundOrderId) {
+            return null;
+        }
+
+        return Order::with(['items.refundItems', 'latestPayment', 'refunds'])->find($this->selectedRefundOrderId);
+    }
+
     #[On('close-modals')]
     public function closeCheckoutModal(): void
     {
@@ -451,7 +674,10 @@ class PosTerminal extends Component
         $this->showShiftDrawerModal = false;
         $this->showCloseShiftModal = false;
         $this->showShiftReportModal = false;
+        $this->showOrderHistoryModal = false;
+        $this->selectedRefundOrderId = null;
         $this->shiftModalError = null;
+        $this->refundModalError = null;
 
         if ($this->showSnapWaitingModal) {
             $this->cancelPendingOrder();

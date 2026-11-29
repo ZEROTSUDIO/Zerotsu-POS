@@ -279,7 +279,14 @@
                 <span class="text-[#38225C]">|</span>
                 <span class="text-[#DDD6FE]">CATEGORY: <strong class="text-white">{{ $activeCategoryName }}</strong></span>
             </div>
-            <div class="text-[#DDD6FE] flex items-center gap-2.5">
+            <div class="text-[#DDD6FE] flex items-center gap-2">
+                <button
+                    type="button"
+                    wire:click="openOrderHistoryModal"
+                    class="px-2 py-0.5 bg-[#140C24] hover:bg-[#7C3AED] border border-[#38225C] text-[#DDD6FE] hover:text-white font-bold transition-colors"
+                >
+                    [RIWAYAT / REFUND]
+                </button>
                 <button
                     type="button"
                     wire:click="openShiftModalOrDrawer"
@@ -1798,6 +1805,249 @@
                         SELESAI
                     </button>
                 </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- ══════════════════════════════════════════════════════════
+         PHASE 6: ORDER HISTORY & REFUND DOSSIER MODAL
+         ══════════════════════════════════════════════════════════ -->
+    @if ($showOrderHistoryModal)
+        <div wire:key="modal-order-history" class="fixed inset-0 z-50 bg-[#0A090D]/85 flex items-center justify-center p-4">
+            <div class="w-full max-w-3xl bg-white border-2 border-[#0A090D] shadow-[8px_8px_0_#0A090D] overflow-hidden flex flex-col max-h-[92vh]">
+                <div class="title-bar !py-2.5 !px-4 flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#C06BF0]"></span>
+                        <span>ORDER HISTORY &amp; REFUND // LEDGER</span>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="closeOrderHistoryModal"
+                        class="text-white hover:text-[#C06BF0] text-sm font-bold font-mono focus:outline-none"
+                    >
+                        [ESC ✕]
+                    </button>
+                </div>
+
+                @if ($this->selectedRefundOrder)
+                    @php($refundOrder = $this->selectedRefundOrder)
+                    <div class="p-4 sm:p-5 overflow-y-auto space-y-4 font-mono text-xs text-[#0A090D]">
+                        <div class="flex items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                wire:click="clearSelectedRefundOrder"
+                                class="btn-outline !py-1.5 !px-3 text-[11px] font-bold"
+                            >
+                                ← KEMBALI KE DAFTAR
+                            </button>
+                            <span class="badge-lilac !text-[9px] !py-0.5 !px-2">
+                                SISA REFUNDABLE: Rp {{ number_format($refundOrder->refundableAmount(), 0, ',', '.') }}
+                            </span>
+                        </div>
+
+                        <div class="p-3 bg-[#F4F1FA] border-1.5 border-[#0A090D] flex items-center justify-between gap-3">
+                            <div>
+                                <div class="font-display text-base text-[#0A090D]">{{ $refundOrder->order_number }}</div>
+                                <div class="text-[10px] text-[#8C849B]">
+                                    {{ $refundOrder->customer_name }} · {{ $refundOrder->created_at->format('d M Y H:i') }}
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-[10px] text-[#8C849B]">TOTAL ORDER</div>
+                                <div class="font-display text-lg text-[#7C3AED]">
+                                    Rp {{ number_format($refundOrder->total_amount, 0, ',', '.') }}
+                                </div>
+                            </div>
+                        </div>
+
+                        @if ($refundModalError)
+                            <div class="p-2.5 bg-[#FFF2F2] border-2 border-[#0A090D] text-red-700 text-[11px] font-bold">
+                                ALERT: {{ $refundModalError }}
+                            </div>
+                        @endif
+
+                        <!-- Itemized Refund Qty Selector -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-[#8C849B] uppercase">PILIH ITEM YANG DI-REFUND:</span>
+                                <button
+                                    type="button"
+                                    wire:click="selectAllRefundItems"
+                                    class="text-[10px] font-bold text-[#7C3AED] hover:text-[#5B1AA0] underline"
+                                >
+                                    [PILIH SEMUA SISA ITEM]
+                                </button>
+                            </div>
+                            <div class="border border-[#0A090D] divide-y divide-[#0A090D]/15 bg-white">
+                                @foreach ($refundOrder->items as $item)
+                                    @php($maxQty = $item->refundableQuantity())
+                                    @php($selectedQty = (int) ($refundQuantities[$item->id] ?? 0))
+                                    <div class="p-2.5 flex items-center justify-between gap-3">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-bold text-[#0A090D] truncate">{{ $item->product_name }}</div>
+                                            <div class="text-[10px] text-[#8C849B]">
+                                                Rp {{ number_format($item->unit_price, 0, ',', '.') }} · Dibeli: {{ $item->quantity }} · Sisa refundable: {{ $maxQty }}
+                                            </div>
+                                        </div>
+                                        @if ($maxQty > 0)
+                                            <div class="flex items-center">
+                                                <button
+                                                    type="button"
+                                                    wire:click="decrementRefundQty({{ $item->id }})"
+                                                    class="w-6 h-6 bg-white border border-[#0A090D] font-bold hover:bg-[#7C3AED] hover:text-white"
+                                                >
+                                                    -
+                                                </button>
+                                                <span class="px-2.5 py-0.5 bg-[#F4F1FA] border-y border-[#0A090D] font-bold min-w-[30px] text-center">
+                                                    {{ $selectedQty }}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    wire:click="incrementRefundQty({{ $item->id }})"
+                                                    class="w-6 h-6 bg-white border border-[#0A090D] font-bold hover:bg-[#7C3AED] hover:text-white"
+                                                >
+                                                    +
+                                                </button>
+                                            </div>
+                                        @else
+                                            <span class="badge-dark !text-[9px] !py-0.5 !px-1.5">SUDAH REFUND</span>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <!-- Refund Parameters -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-[#F4F1FA] border-2 border-[#0A090D]">
+                            <div>
+                                <label class="block text-[10px] font-bold text-[#8C849B] mb-1">NOMINAL REFUND (IDR):</label>
+                                <input
+                                    type="number"
+                                    wire:model="refundAmountInput"
+                                    min="1"
+                                    max="{{ $refundOrder->refundableAmount() }}"
+                                    class="input-brutal w-full !py-2 text-sm font-bold"
+                                >
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-[#8C849B] mb-1">SUMBER DANA REFUND:</label>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button
+                                        type="button"
+                                        wire:click="$set('refundMethodInput', 'cash')"
+                                        class="py-2 px-2 text-[10px] font-bold border border-[#0A090D] {{ $refundMethodInput === 'cash' ? 'bg-[#0A0812] text-white' : 'bg-white text-[#0A090D]' }}"
+                                    >
+                                        KAS LACI (CASH)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="$set('refundMethodInput', 'non_cash')"
+                                        class="py-2 px-2 text-[10px] font-bold border border-[#0A090D] {{ $refundMethodInput === 'non_cash' ? 'bg-[#0A0812] text-white' : 'bg-white text-[#0A090D]' }}"
+                                    >
+                                        NON-TUNAI / VA
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="sm:col-span-2 flex items-center justify-between gap-2 pt-1">
+                                <label class="inline-flex items-center gap-2 cursor-pointer text-[11px] font-bold">
+                                    <input type="checkbox" wire:model="refundRestoreStock" class="checkbox-custom">
+                                    <span>Kembalikan stok produk terpilih ke inventory</span>
+                                </label>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] font-bold text-[#8C849B] mb-1">ALASAN REFUND (WAJIB):</label>
+                                <input
+                                    type="text"
+                                    wire:model="refundReasonInput"
+                                    placeholder="e.g. Salah menu / minuman tumpah / batal sebagian"
+                                    class="input-brutal w-full !py-2 text-xs"
+                                >
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 bg-[#F4F1FA] border-t-2 border-[#0A090D] flex items-center justify-between gap-2 flex-shrink-0">
+                        <button
+                            type="button"
+                            wire:click="clearSelectedRefundOrder"
+                            class="btn-outline !py-2 !px-3.5 text-xs font-mono font-bold"
+                        >
+                            BATAL
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="processOrderRefund"
+                            class="btn-solid !py-2.5 !px-4 text-xs font-mono font-bold !bg-[#FF5C5C] hover:!bg-[#EF4444] !text-[#0A090D] shadow-[3px_3px_0_#0A090D]"
+                        >
+                            PROSES REFUND (Rp {{ number_format($refundAmountInput, 0, ',', '.') }})
+                        </button>
+                    </div>
+                @else
+                    <div class="p-4 overflow-y-auto space-y-3 font-mono text-xs text-[#0A090D]">
+                        <input
+                            type="text"
+                            wire:model.live.debounce.250ms="orderHistorySearch"
+                            placeholder="Cari nomor order (ZPOS-...) atau nama pelanggan..."
+                            class="input-brutal w-full !py-2 text-xs font-bold"
+                        >
+
+                        <div class="border border-[#0A090D] divide-y divide-[#0A090D]/15 bg-white">
+                            @forelse ($this->recentOrders as $histOrder)
+                                <div class="p-3 flex items-center justify-between gap-3 hover:bg-[#F4F1FA]">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-display text-sm text-[#0A090D]">{{ $histOrder->order_number }}</span>
+                                            <span class="px-1.5 py-0.5 text-[9px] font-bold border border-[#0A090D] {{ $histOrder->status->badgeClass() }}">
+                                                {{ strtoupper($histOrder->status->value) }}
+                                            </span>
+                                            <span class="text-[10px] text-[#7C3AED] font-bold">
+                                                {{ strtoupper($histOrder->latestPayment?->payment_method?->value ?? '-') }}
+                                            </span>
+                                        </div>
+                                        <div class="text-[10px] text-[#8C849B] mt-0.5">
+                                            {{ $histOrder->customer_name }} · {{ $histOrder->created_at->format('d M Y H:i') }} · {{ $histOrder->items->sum('quantity') }} pcs
+                                        </div>
+                                    </div>
+                                    <div class="text-right flex items-center gap-3 flex-shrink-0">
+                                        <div>
+                                            <div class="font-bold text-sm text-[#0A090D]">
+                                                Rp {{ number_format($histOrder->total_amount, 0, ',', '.') }}
+                                            </div>
+                                            @if ($histOrder->refunds->sum('amount') > 0)
+                                                <div class="text-[9px] text-red-600 font-bold">
+                                                    Refunded: Rp {{ number_format($histOrder->refunds->sum('amount'), 0, ',', '.') }}
+                                                </div>
+                                            @endif
+                                        </div>
+                                        @if ($histOrder->isRefundable())
+                                            <button
+                                                type="button"
+                                                wire:click="selectOrderForRefund({{ $histOrder->id }})"
+                                                class="px-2.5 py-1.5 bg-[#0A0812] hover:bg-[#7C3AED] text-white text-[10px] font-bold border border-[#0A090D] shadow-[2px_2px_0_#7C3AED]"
+                                            >
+                                                REFUND
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="p-6 text-center text-[#8C849B]">
+                                    Belum ada transaksi yang tercatat.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-[#F4F1FA] border-t-2 border-[#0A090D] flex justify-end flex-shrink-0">
+                        <button
+                            type="button"
+                            wire:click="closeOrderHistoryModal"
+                            class="btn-outline !py-2 !px-4 text-xs font-mono font-bold"
+                        >
+                            [ESC] TUTUP
+                        </button>
+                    </div>
+                @endif
             </div>
         </div>
     @endif

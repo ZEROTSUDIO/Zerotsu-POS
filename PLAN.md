@@ -164,12 +164,12 @@ ZerotsuPOS is built to prove real-world software engineering depth beyond simple
 - [x] Close shift modal: enter physical cash count, compute expected vs actual difference.
 - [x] End-of-shift summary report (printable thermal Z-Report).
 
-### Phase 6: Refunds, Order Lookup & Stock Restoration
-- [ ] Recent orders / transaction history lookup modal in POS (search by order number or customer).
-- [ ] Full and partial refund service (`RefundService`) with over-refund validation (`<= original_paid_amount`).
-- [ ] Update payment & order status (`REFUNDED` / `PARTIALLY_REFUNDED`) and restore item stock via `InventoryMovement` (`REFUND`).
-- [ ] Automatically record `CashMovementType::REFUND_CASH` on active shift drawer when refunding cash orders.
-- [ ] Feature tests for full refund, partial refund, stock restoration, and drawer balance updates.
+### Phase 6: Refunds, Order Lookup & Stock Restoration (COMPLETED ✅)
+- [x] Recent orders / transaction history lookup modal in POS (search by order number or customer).
+- [x] Full and partial refund service (`RefundService`) with over-refund validation (`<= original_paid_amount`).
+- [x] Update payment & order status (`REFUNDED` / `PARTIALLY_REFUNDED`) and restore item stock via `InventoryMovement` (`REFUND`).
+- [x] Automatically record `CashMovementType::REFUND_CASH` on active shift drawer when refunding cash orders.
+- [x] Feature tests for full refund, partial refund, stock restoration, and drawer balance updates.
 
 ### Phase 7: Authentication, Cashier Users & Template Cleanup
 - [ ] Add `role` (`admin` / `cashier`), `is_active`, and optional `pin_code` to `users` table.
