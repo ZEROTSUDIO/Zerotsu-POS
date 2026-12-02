@@ -81,7 +81,7 @@
             <input
                 type="text"
                 wire:model.live.debounce.250ms="search"
-                placeholder="{{ $activeTab === 'products' ? 'Search menu name or SKU...' : 'Search category or slug...' }}"
+                placeholder="{{ $activeTab === 'products' ? 'Search menu name or SKU...' : 'Search category...' }}"
                 class="input-brutal flex-1 !py-2 text-xs font-bold"
             >
             @if ($activeTab === 'products')
@@ -128,11 +128,32 @@
                             @endphp
                             <tr class="hover:bg-[#F4F1FA]/60">
                                 <td class="p-3">
-                                    <div class="text-[10px] font-bold text-[#7C3AED]">{{ $product->sku }}</div>
-                                    <div class="font-bold text-sm font-body text-[#0A090D]">{{ $product->name }}</div>
-                                    @if ($product->description)
-                                        <div class="text-[10px] text-[#8C849B] truncate max-w-xs">{{ $product->description }}</div>
-                                    @endif
+                                    <div class="flex items-center gap-3">
+                                        <div
+                                            style="width: 44px; height: 44px; min-width: 44px; max-width: 44px; max-height: 44px;"
+                                            class="w-11 h-11 bg-[#F4F1FA] border border-[#0A090D] flex items-center justify-center flex-shrink-0 overflow-hidden"
+                                        >
+                                            @if ($product->image_path)
+                                                <img
+                                                    src="{{ asset('storage/' . ltrim($product->image_path, '/')) }}"
+                                                    alt="{{ $product->name }}"
+                                                    width="40"
+                                                    height="40"
+                                                    style="width: 40px; height: 40px; max-width: 40px; max-height: 40px; object-fit: contain;"
+                                                    class="object-contain p-0.5"
+                                                >
+                                            @else
+                                                <span class="text-[9px] font-bold text-[#8C849B]">SVG</span>
+                                            @endif
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="text-[10px] font-bold text-[#7C3AED]">{{ $product->sku }}</div>
+                                            <div class="font-bold text-sm font-body text-[#0A090D]">{{ $product->name }}</div>
+                                            @if ($product->description)
+                                                <div class="text-[10px] text-[#8C849B] truncate max-w-xs">{{ $product->description }}</div>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="p-3">
                                     <span class="badge-white !text-[9px] !py-0.5 !px-2">
@@ -200,7 +221,8 @@
                     <thead>
                         <tr class="bg-[#F4F1FA] border-b-2 border-[#0A090D] text-[10px] text-[#8C849B] uppercase">
                             <th class="p-3">Category Name</th>
-                            <th class="p-3">Slug</th>
+                            <th class="p-3">Default Unit</th>
+                            <th class="p-3">Auto Slug</th>
                             <th class="p-3">Products</th>
                             <th class="p-3">Status</th>
                             <th class="p-3 text-right">Actions</th>
@@ -214,6 +236,9 @@
                                     @if ($cat->description)
                                         <div class="text-[10px] text-[#8C849B]">{{ $cat->description }}</div>
                                     @endif
+                                </td>
+                                <td class="p-3">
+                                    <span class="badge-white !text-[9px] !py-0.5 !px-2">{{ strtoupper($cat->default_unit ?: 'cup') }}</span>
                                 </td>
                                 <td class="p-3 text-[#7C3AED] font-bold">{{ $cat->slug }}</td>
                                 <td class="p-3 font-bold">{{ $cat->products_count }} items</td>
@@ -243,7 +268,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="p-8 text-center text-[#8C849B]">
+                                <td colspan="6" class="p-8 text-center text-[#8C849B]">
                                     Belum ada kategori.
                                 </td>
                             </tr>
@@ -264,6 +289,51 @@
                 </div>
 
                 <form wire:submit="saveProduct" class="p-5 overflow-y-auto space-y-3.5 font-mono text-xs">
+                    <!-- Thumbnail Upload & Framed Preview -->
+                    <div class="p-3 bg-[#F4F1FA] border-1.5 border-[#0A090D] flex flex-col sm:flex-row items-center gap-3.5">
+                        <div
+                            style="width: 96px; height: 96px; min-width: 96px; max-width: 96px; max-height: 96px;"
+                            class="w-24 h-24 bg-white border border-[#0A090D] flex items-center justify-center relative overflow-hidden flex-shrink-0"
+                        >
+                            <div class="absolute inset-0 halftone opacity-25"></div>
+                            @if ($image)
+                                <img src="{{ $image->temporaryUrl() }}" alt="Preview" style="max-width: 88px; max-height: 88px; object-fit: contain;" class="relative z-10 object-contain p-1">
+                            @elseif ($existingImagePath)
+                                <img src="{{ asset('storage/' . ltrim($existingImagePath, '/')) }}" alt="Current Thumbnail" style="max-width: 88px; max-height: 88px; object-fit: contain;" class="relative z-10 object-contain p-1">
+                            @else
+                                <span class="relative z-10 text-[10px] font-bold text-[#8C849B] text-center px-1">NO PHOTO<br>(SVG)</span>
+                            @endif
+                        </div>
+
+                        <div class="flex-1 w-full space-y-1.5">
+                            <label class="block text-[10px] font-bold text-[#0A090D]">
+                                THUMBNAIL IMAGE (OPTIONAL · MAX 2MB · AUTO-SCALED)
+                            </label>
+                            <input
+                                type="file"
+                                wire:model="image"
+                                accept="image/jpeg,image/png,image/webp"
+                                class="block w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:border file:border-[#0A090D] file:bg-white file:text-[#0A090D] file:font-bold hover:file:bg-[#DDD6FE]"
+                            >
+                            <div wire:loading wire:target="image" class="text-[10px] text-[#7C3AED] font-bold">
+                                Mengunggah preview gambar...
+                            </div>
+                            @error('image') <span class="text-red-600 text-[10px] block">{{ $message }}</span> @enderror
+
+                            <div class="flex gap-2">
+                                @if ($image)
+                                    <button type="button" wire:click="clearUploadedImage" class="text-[10px] font-bold text-red-600 underline">
+                                        [BATALKAN PILIHAN]
+                                    </button>
+                                @elseif ($existingImagePath)
+                                    <button type="button" wire:click="markRemoveExistingImage" class="text-[10px] font-bold text-red-600 underline">
+                                        [HAPUS GAMBAR &amp; PAKAI SVG]
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <label class="block text-[10px] font-bold text-[#8C849B] mb-1">SKU *</label>
@@ -280,17 +350,17 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[10px] font-bold text-[#8C849B] mb-1">CATEGORY</label>
-                            <select wire:model="category_id" class="input-brutal w-full !py-2 text-xs font-bold">
+                            <select wire:model.live="category_id" class="input-brutal w-full !py-2 text-xs font-bold">
                                 <option value="">-- Uncategorized --</option>
                                 @foreach ($this->allCategories as $cat)
-                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                    <option value="{{ $cat->id }}">{{ $cat->name }} ({{ $cat->default_unit ?: 'cup' }})</option>
                                 @endforeach
                             </select>
                             @error('category_id') <span class="text-red-600 text-[10px]">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-[#8C849B] mb-1">UNIT *</label>
-                            <input type="text" wire:model="unit" placeholder="cup / pcs / porsi" class="input-brutal w-full !py-2 text-xs font-bold">
+                            <label class="block text-[10px] font-bold text-[#8C849B] mb-1">UNIT (AUTO FROM CATEGORY · EDITABLE) *</label>
+                            <input type="text" wire:model="unit" placeholder="cup / pcs / bottle" class="input-brutal w-full !py-2 text-xs font-bold">
                             @error('unit') <span class="text-red-600 text-[10px]">{{ $message }}</span> @enderror
                         </div>
                     </div>
@@ -374,14 +444,26 @@
                 <form wire:submit="saveCategory" class="p-5 space-y-3.5 font-mono text-xs">
                     <div>
                         <label class="block text-[10px] font-bold text-[#8C849B] mb-1">CATEGORY NAME *</label>
-                        <input type="text" wire:model.live="categoryName" placeholder="e.g. Signature Coffee" class="input-brutal w-full !py-2 text-xs font-bold">
+                        <input type="text" wire:model="categoryName" placeholder="e.g. Hot Drinks" class="input-brutal w-full !py-2 text-xs font-bold">
+                        <div class="text-[9px] text-[#8C849B] mt-1">Slug URL dibuat otomatis (mis. Hot Drinks → hot-drinks).</div>
                         @error('categoryName') <span class="text-red-600 text-[10px]">{{ $message }}</span> @enderror
                     </div>
 
                     <div>
-                        <label class="block text-[10px] font-bold text-[#8C849B] mb-1">SLUG *</label>
-                        <input type="text" wire:model="categorySlug" placeholder="signature-coffee" class="input-brutal w-full !py-2 text-xs font-bold">
-                        @error('categorySlug') <span class="text-red-600 text-[10px]">{{ $message }}</span> @enderror
+                        <label class="block text-[10px] font-bold text-[#8C849B] mb-1">DEFAULT UNIT FOR ITEMS IN THIS CATEGORY *</label>
+                        <input type="text" wire:model="categoryDefaultUnit" placeholder="cup / pcs / porsi / bottle" class="input-brutal w-full !py-2 text-xs font-bold">
+                        <div class="flex flex-wrap gap-1.5 mt-1.5">
+                            @foreach (['cup', 'bottle', 'pcs', 'porsi', 'pack'] as $presetUnit)
+                                <button
+                                    type="button"
+                                    wire:click="$set('categoryDefaultUnit', '{{ $presetUnit }}')"
+                                    class="px-2 py-0.5 border border-[#0A090D] text-[10px] font-bold {{ $categoryDefaultUnit === $presetUnit ? 'bg-[#7C3AED] text-white' : 'bg-[#F4F1FA] text-[#0A090D]' }}"
+                                >
+                                    {{ strtoupper($presetUnit) }}
+                                </button>
+                            @endforeach
+                        </div>
+                        @error('categoryDefaultUnit') <span class="text-red-600 text-[10px]">{{ $message }}</span> @enderror
                     </div>
 
                     <div>

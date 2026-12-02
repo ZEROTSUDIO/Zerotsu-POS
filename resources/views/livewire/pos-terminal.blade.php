@@ -204,30 +204,40 @@
                                     </span>
                                 </div>
 
-                                <!-- Architectural Character Art Box / Icon Box -->
+                                <!-- Architectural Character Art Box / Thumbnail or Icon Box -->
                                 <div class="h-24 bg-[#F4F1FA] border border-[#0A090D] mb-2.5 flex items-center justify-center relative overflow-hidden group">
                                     <!-- Halftone Background Texture -->
                                     <div class="absolute inset-0 halftone opacity-30"></div>
-                                    
-                                    <!-- Thematic Category SVG Glyph -->
-                                    <div class="relative z-10 w-12 h-12 flex items-center justify-center text-[#0A090D] group-hover:scale-110 transition-transform">
-                                        @if (str_contains(strtolower($product->category?->slug ?? ''), 'kopi'))
-                                            <!-- Coffee Mug Glyph -->
-                                            <svg class="w-8 h-8 text-[#7C3AED]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"/>
-                                            </svg>
-                                        @elseif (str_contains(strtolower($product->category?->slug ?? ''), 'snack') || str_contains(strtolower($product->category?->slug ?? ''), 'pastry'))
-                                            <!-- Pastry / Cookie Glyph -->
-                                            <svg class="w-8 h-8 text-[#C06BF0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" d="M12 2a10 10 0 100 20 10 10 0 000-20zm-3 7a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 3a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm-4 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/>
-                                            </svg>
-                                        @else
-                                            <!-- Beverage / Cold Drink Glyph -->
-                                            <svg class="w-8 h-8 text-[#5B1AA0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
-                                            </svg>
-                                        @endif
-                                    </div>
+
+                                    @if ($product->image_path)
+                                        <img
+                                            src="{{ asset('storage/' . ltrim($product->image_path, '/')) }}"
+                                            alt="{{ $product->name }}"
+                                            loading="lazy"
+                                            style="max-height: 88px; max-width: 100%; object-fit: contain;"
+                                            class="relative z-10 max-h-full max-w-full object-contain p-1 group-hover:scale-105 transition-transform"
+                                        >
+                                    @else
+                                        <!-- Thematic Category SVG Glyph -->
+                                        <div class="relative z-10 w-12 h-12 flex items-center justify-center text-[#0A090D] group-hover:scale-110 transition-transform">
+                                            @if (str_contains(strtolower($product->category?->slug ?? ''), 'kopi'))
+                                                <!-- Coffee Mug Glyph -->
+                                                <svg class="w-8 h-8 text-[#7C3AED]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"/>
+                                                </svg>
+                                            @elseif (str_contains(strtolower($product->category?->slug ?? ''), 'snack') || str_contains(strtolower($product->category?->slug ?? ''), 'pastry'))
+                                                <!-- Pastry / Cookie Glyph -->
+                                                <svg class="w-8 h-8 text-[#C06BF0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" d="M12 2a10 10 0 100 20 10 10 0 000-20zm-3 7a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm6 3a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm-4 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/>
+                                                </svg>
+                                            @else
+                                                <!-- Beverage / Cold Drink Glyph -->
+                                                <svg class="w-8 h-8 text-[#5B1AA0]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="1.8" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                                                </svg>
+                                            @endif
+                                        </div>
+                                    @endif
 
                                     <!-- Quick "+ Add" Overlay Hint on Hover -->
                                     @if (!$isOutOfStock)

@@ -41,9 +41,9 @@ class ZerotsuCafeSeeder extends Seeder
 
         // 2. Categories
         $categoriesData = [
-            ['name' => 'Kopi', 'slug' => 'kopi', 'description' => 'Varian espresso based dan signature coffee'],
-            ['name' => 'Non-Kopi', 'slug' => 'non-kopi', 'description' => 'Minuman artisan non-coffee'],
-            ['name' => 'Snack & Pastry', 'slug' => 'snack-pastry', 'description' => 'Camilan dan makanan pendamping santai'],
+            ['name' => 'Kopi', 'slug' => 'kopi', 'default_unit' => 'cup', 'description' => 'Varian espresso based dan signature coffee'],
+            ['name' => 'Non-Kopi', 'slug' => 'non-kopi', 'default_unit' => 'cup', 'description' => 'Minuman artisan non-coffee'],
+            ['name' => 'Snack & Pastry', 'slug' => 'snack-pastry', 'default_unit' => 'pcs', 'description' => 'Camilan dan makanan pendamping santai'],
         ];
 
         $categories = [];

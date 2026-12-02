@@ -7,17 +7,22 @@ use App\Models\Category;
 use App\Models\InventoryMovement;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Intervention\Image\ImageManager;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.admin')]
 #[Title('Admin // Menu & Categories')]
 class MenuManager extends Component
 {
+    use WithFileUploads;
+
     public string $activeTab = 'products'; // 'products' | 'categories'
 
     // Filters
@@ -38,12 +43,15 @@ class MenuManager extends Component
     public int $minimum_stock = 5;
     public string $unit = 'cup';
     public bool $is_active = true;
+    public $image = null;
+    public ?string $existingImagePath = null;
+    public bool $removeExistingImage = false;
 
     // Category Modal State
     public bool $showCategoryModal = false;
     public ?int $editingCategoryId = null;
     public string $categoryName = '';
-    public string $categorySlug = '';
+    public string $categoryDefaultUnit = 'cup';
     public string $categoryDescription = '';
     public bool $categoryIsActive = true;
 
@@ -62,7 +70,8 @@ class MenuManager extends Component
     {
         $this->resetValidation();
         $this->editingProductId = null;
-        $this->category_id = $this->allCategories->first()?->id;
+        $firstCategory = $this->allCategories->first();
+        $this->category_id = $firstCategory?->id;
         $this->sku = '';
         $this->name = '';
         $this->description = '';
@@ -70,8 +79,11 @@ class MenuManager extends Component
         $this->selling_price = 0;
         $this->initial_stock = 0;
         $this->minimum_stock = 5;
-        $this->unit = 'cup';
+        $this->unit = $firstCategory?->default_unit ?: 'cup';
         $this->is_active = true;
+        $this->image = null;
+        $this->existingImagePath = null;
+        $this->removeExistingImage = false;
         $this->showProductModal = true;
     }
 
@@ -91,13 +103,43 @@ class MenuManager extends Component
         $this->minimum_stock = $product->minimum_stock;
         $this->unit = $product->unit;
         $this->is_active = (bool) $product->is_active;
+        $this->image = null;
+        $this->existingImagePath = $product->image_path;
+        $this->removeExistingImage = false;
         $this->showProductModal = true;
+    }
+
+    public function updatedCategoryId($value): void
+    {
+        if ($this->editingProductId !== null || empty($value)) {
+            return;
+        }
+
+        $category = Category::find((int) $value);
+        if ($category && !empty($category->default_unit)) {
+            $this->unit = $category->default_unit;
+        }
+    }
+
+    public function clearUploadedImage(): void
+    {
+        $this->image = null;
+    }
+
+    public function markRemoveExistingImage(): void
+    {
+        $this->removeExistingImage = true;
+        $this->existingImagePath = null;
+        $this->image = null;
     }
 
     public function closeProductModal(): void
     {
         $this->showProductModal = false;
         $this->editingProductId = null;
+        $this->image = null;
+        $this->existingImagePath = null;
+        $this->removeExistingImage = false;
         $this->resetValidation();
     }
 
@@ -121,6 +163,7 @@ class MenuManager extends Component
             'minimum_stock' => ['required', 'integer', 'min:0'],
             'unit' => ['required', 'string', 'max:30'],
             'is_active' => ['boolean'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
 
         if (!$isEditing) {
@@ -132,6 +175,8 @@ class MenuManager extends Component
         DB::transaction(function () use ($validated, $isEditing) {
             if ($isEditing) {
                 $product = Product::findOrFail($this->editingProductId);
+                $imagePath = $this->resolveProductImagePath($product->image_path);
+
                 $product->update([
                     'category_id' => $validated['category_id'] ?: null,
                     'sku' => $validated['sku'],
@@ -141,11 +186,14 @@ class MenuManager extends Component
                     'selling_price' => (int) $validated['selling_price'],
                     'minimum_stock' => (int) $validated['minimum_stock'],
                     'unit' => trim($validated['unit']),
+                    'image_path' => $imagePath,
                     'is_active' => (bool) $this->is_active,
                 ]);
                 $this->feedbackMessage = "Menu [{$product->sku}] {$product->name} berhasil diperbarui.";
             } else {
                 $openingStock = (int) $validated['initial_stock'];
+                $imagePath = $this->resolveProductImagePath(null);
+
                 $product = Product::create([
                     'category_id' => $validated['category_id'] ?: null,
                     'sku' => $validated['sku'],
@@ -156,6 +204,7 @@ class MenuManager extends Component
                     'stock' => $openingStock,
                     'minimum_stock' => (int) $validated['minimum_stock'],
                     'unit' => trim($validated['unit']),
+                    'image_path' => $imagePath,
                     'is_active' => (bool) $this->is_active,
                 ]);
 
@@ -178,6 +227,39 @@ class MenuManager extends Component
         $this->clearPosCatalogCache();
         $this->closeProductModal();
         unset($this->products, $this->stats);
+    }
+
+    protected function resolveProductImagePath(?string $currentPath): ?string
+    {
+        $disk = Storage::disk('public_direct');
+
+        if ($this->image) {
+            if ($currentPath && $disk->exists($currentPath)) {
+                $disk->delete($currentPath);
+            }
+
+            if (extension_loaded('gd')) {
+                $filename = 'products/' . Str::ulid() . '.webp';
+                $encoded = ImageManager::gd()
+                    ->read($this->image->getRealPath())
+                    ->scaleDown(width: 480, height: 480)
+                    ->toWebp(82);
+
+                $disk->put($filename, (string) $encoded);
+                return $filename;
+            }
+
+            return $this->image->store('products', 'public_direct');
+        }
+
+        if ($this->removeExistingImage) {
+            if ($currentPath && $disk->exists($currentPath)) {
+                $disk->delete($currentPath);
+            }
+            return null;
+        }
+
+        return $currentPath;
     }
 
     public function toggleProductActive(int $productId): void
@@ -206,7 +288,7 @@ class MenuManager extends Component
     }
 
     // ══════════════════════════════════════════════════════════
-    // CATEGORY CRUD
+    // CATEGORY CRUD (AUTO-SLUG + DEFAULT UNIT)
     // ══════════════════════════════════════════════════════════
 
     public function openCreateCategoryModal(): void
@@ -214,7 +296,7 @@ class MenuManager extends Component
         $this->resetValidation();
         $this->editingCategoryId = null;
         $this->categoryName = '';
-        $this->categorySlug = '';
+        $this->categoryDefaultUnit = 'cup';
         $this->categoryDescription = '';
         $this->categoryIsActive = true;
         $this->showCategoryModal = true;
@@ -227,7 +309,7 @@ class MenuManager extends Component
 
         $this->editingCategoryId = $category->id;
         $this->categoryName = $category->name;
-        $this->categorySlug = $category->slug;
+        $this->categoryDefaultUnit = $category->default_unit ?: 'cup';
         $this->categoryDescription = (string) ($category->description ?? '');
         $this->categoryIsActive = (bool) $category->is_active;
         $this->showCategoryModal = true;
@@ -240,42 +322,33 @@ class MenuManager extends Component
         $this->resetValidation();
     }
 
-    public function updatedCategoryName(string $value): void
-    {
-        if ($this->editingCategoryId === null) {
-            $this->categorySlug = Str::slug($value);
-        }
-    }
-
     public function saveCategory(): void
     {
-        $this->categorySlug = Str::slug($this->categorySlug ?: $this->categoryName);
-
         $validated = $this->validate([
             'categoryName' => ['required', 'string', 'max:100'],
-            'categorySlug' => [
-                'required',
-                'string',
-                'max:120',
-                Rule::unique('categories', 'slug')->ignore($this->editingCategoryId),
-            ],
+            'categoryDefaultUnit' => ['required', 'string', 'max:30'],
             'categoryDescription' => ['nullable', 'string', 'max:500'],
             'categoryIsActive' => ['boolean'],
         ]);
 
+        $cleanName = trim($validated['categoryName']);
+        $slug = $this->generateUniqueCategorySlug($cleanName, $this->editingCategoryId);
+
         if ($this->editingCategoryId) {
             $category = Category::findOrFail($this->editingCategoryId);
             $category->update([
-                'name' => trim($validated['categoryName']),
-                'slug' => $validated['categorySlug'],
+                'name' => $cleanName,
+                'slug' => $slug,
+                'default_unit' => trim($validated['categoryDefaultUnit']),
                 'description' => trim((string) ($validated['categoryDescription'] ?? '')) ?: null,
                 'is_active' => (bool) $this->categoryIsActive,
             ]);
             $this->feedbackMessage = "Kategori [{$category->name}] berhasil diperbarui.";
         } else {
             $category = Category::create([
-                'name' => trim($validated['categoryName']),
-                'slug' => $validated['categorySlug'],
+                'name' => $cleanName,
+                'slug' => $slug,
+                'default_unit' => trim($validated['categoryDefaultUnit']),
                 'description' => trim((string) ($validated['categoryDescription'] ?? '')) ?: null,
                 'is_active' => (bool) $this->categoryIsActive,
             ]);
@@ -285,6 +358,24 @@ class MenuManager extends Component
         $this->clearPosCatalogCache();
         $this->closeCategoryModal();
         unset($this->allCategories, $this->categories, $this->products, $this->stats);
+    }
+
+    protected function generateUniqueCategorySlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($name) ?: 'category';
+        $slug = $base;
+        $counter = 2;
+
+        while (
+            Category::where('slug', $slug)
+                ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
+            $slug = "{$base}-{$counter}";
+            $counter++;
+        }
+
+        return $slug;
     }
 
     public function toggleCategoryActive(int $categoryId): void

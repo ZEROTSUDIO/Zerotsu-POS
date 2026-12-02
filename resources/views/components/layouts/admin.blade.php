@@ -11,8 +11,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="{{ asset('css/pos-tailwind.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/zerotsudios.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pos-tailwind.css') }}?v={{ filemtime(public_path('css/pos-tailwind.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/zerotsudios.css') }}?v={{ filemtime(public_path('css/zerotsudios.css')) }}">
 
     @livewireStyles
 </head>

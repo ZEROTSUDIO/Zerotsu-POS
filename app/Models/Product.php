@@ -21,6 +21,7 @@ class Product extends Model
         'stock',
         'minimum_stock',
         'unit',
+        'image_path',
         'is_active',
     ];
 
