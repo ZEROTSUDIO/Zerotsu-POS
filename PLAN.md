@@ -171,11 +171,11 @@ ZerotsuPOS is built to prove real-world software engineering depth beyond simple
 - [x] Automatically record `CashMovementType::REFUND_CASH` on active shift drawer when refunding cash orders.
 - [x] Feature tests for full refund, partial refund, stock restoration, and drawer balance updates.
 
-### Phase 7: Authentication, Cashier Users & Template Cleanup
-- [ ] Add `role` (`admin` / `cashier`), `is_active`, and optional `pin_code` to `users` table.
-- [ ] Build Zerotsudios UI `/login` & `/logout` flow and role-based middleware (`admin` vs `cashier`).
-- [ ] Admin **Cashier & User Management CRUD** (create/edit/deactivate cashiers, reset password/PIN, view per-cashier shift counts).
-- [ ] Clean up unused starter CMS files (`Articles`, `Topics`, `Contacts`, `Catalogues`, legacy `front/` views & outdated starter tests).
+### Phase 7: Authentication, Cashier Users & Template Cleanup (COMPLETED ✅)
+- [x] Add `role` (`admin` / `cashier`), `is_active`, and optional `pin_code` to `users` table.
+- [x] Build Zerotsudios UI `/login` & `/logout` flow and role-based middleware (`admin` vs `cashier`).
+- [x] Admin **Cashier & User Management CRUD** (create/edit/deactivate cashiers, reset password/PIN, view per-cashier shift counts).
+- [x] Clean up unused starter CMS files (`Articles`, `Topics`, `Contacts`, `Catalogues`, legacy `front/` views & outdated starter tests).
 
 ### Phase 8: Admin Backoffice — Menu CRUD, Stock Opname & Ingredients (BOM)
 - [ ] Build lightweight Zerotsudios UI **Admin Shell** (`/admin/*`) using precompiled static Tailwind CSS (no CDN runtime overhead).

@@ -26,10 +26,6 @@ class AppServiceProvider extends ServiceProvider
             \Illuminate\Support\Facades\URL::forceScheme('https');
         }
 
-        \Illuminate\Support\Facades\View::composer('components.front.navbar', function ($view) {
-            $view->with('categories', \App\Models\Category::has('products')->get());
-        });
-
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(5)->by(strtolower((string) $request->input('login', $request->email)) . '|' . $request->ip());
         });
