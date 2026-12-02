@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminAuthController;
+use App\Livewire\Admin\MenuManager;
 use App\Livewire\Admin\UsersManager;
 use App\Livewire\PosTerminal;
 use Illuminate\Support\Facades\Route;
@@ -30,5 +31,6 @@ Route::middleware(['auth', 'role:admin'])
     ->group(function () {
         Route::get('/', fn () => redirect()->route('admin.users'))->name('index');
         Route::get('/users', UsersManager::class)->name('users');
+        Route::get('/menu', MenuManager::class)->name('menu');
     });
 

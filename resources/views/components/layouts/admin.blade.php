@@ -88,14 +88,17 @@
                         <span class="text-[10px]">→</span>
                     </a>
 
-                    <div class="sidebar-item opacity-45 cursor-not-allowed">
+                    <a
+                        href="{{ route('admin.menu') }}"
+                        class="sidebar-item {{ request()->routeIs('admin.menu*') ? 'active' : '' }}"
+                    >
                         <span>MENU &amp; CATEGORIES</span>
-                        <span class="text-[9px]">PHASE 8</span>
-                    </div>
+                        <span class="text-[10px]">→</span>
+                    </a>
 
                     <div class="sidebar-item opacity-45 cursor-not-allowed">
                         <span>STOCK &amp; INGREDIENTS</span>
-                        <span class="text-[9px]">PHASE 8</span>
+                        <span class="text-[9px]">BATCH 8.2+</span>
                     </div>
 
                     <div class="sidebar-item opacity-45 cursor-not-allowed">
